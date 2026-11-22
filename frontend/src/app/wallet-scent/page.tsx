@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import { ethers } from "ethers";
 import { useAccount, useChainId } from "wagmi";
@@ -21,14 +21,46 @@ const ARC_RPC = "https://rpc.mainnet.arc.io";
 // The contract needs more than 5 blocks between commit and reveal, so wait for 6.
 const BLOCKS_TO_MATURE = 6;
 
+// Mint status is read from the public Arc RPC, never from the wallet. A wallet that is still on another
+// network, or not fully connected yet, would otherwise return nothing and the page would wrongly offer a mint.
+let statusRpc: ethers.JsonRpcProvider | null = null;
+function statusProvider(): ethers.JsonRpcProvider {
+  if (!statusRpc) statusRpc = new ethers.JsonRpcProvider(ARC_RPC);
+  return statusRpc;
+}
+
 const VIRAL_ABI = [
   "function requestMint(bytes32 seedCommitment) external returns (uint256)",
   "function revealAndMint(uint256 tokenId, bytes32 seedPreimage) external",
   "function getPerfume(uint256 tokenId) external view returns (tuple(uint256 tokenId, string name, uint8 gender, uint8 pType, string[3] topNotes, string[3] heartNotes, string[3] baseNotes, uint8 concentration, uint8 rarity, uint256 createdAt, address creator))",
   "function walletMintCount(address) external view returns (uint256)",
   "function pendingTokenId(address) external view returns (uint256)",
-  "event MintRequested(uint256 indexed tokenId, address indexed minter, uint256 blockNumber)"
+  "event MintRequested(uint256 indexed tokenId, address indexed minter, uint256 blockNumber)",
+  // The contract's own errors, so a revert reads as a reason instead of "unknown custom error".
+  "error ScentProtocol__AlreadyPending()",
+  "error ScentProtocol__CommitmentMismatch()",
+  "error ScentProtocol__MaxPerWalletReached()",
+  "error ScentProtocol__MaxSupplyReached()",
+  "error ScentProtocol__MintNotExpired()",
+  "error ScentProtocol__NoPendingMint()",
+  "error ScentProtocol__NotAuthorized()",
+  "error ScentProtocol__TokenDoesNotExist()",
+  "error ScentProtocol__TooEarly()",
+  "error ScentProtocol__TooLate()",
+  "error ScentProtocol__WrongNetwork()",
 ];
+
+const ERROR_TEXT: Record<string, string> = {
+  ScentProtocol__MaxPerWalletReached: "You have already minted your Viral Scent.",
+  ScentProtocol__AlreadyPending: "You have a sealed scent waiting. Press Finish your reveal.",
+  ScentProtocol__MaxSupplyReached: "The Viral collection is fully minted.",
+  ScentProtocol__TooEarly: "Not ready yet. Wait a few more seconds and try again.",
+  ScentProtocol__TooLate: "The reveal window has closed for this scent.",
+  ScentProtocol__WrongNetwork: "Switch your wallet to Arc Network (Chain ID 5042).",
+  ScentProtocol__NoPendingMint: "There is no sealed scent to reveal for this wallet.",
+  ScentProtocol__CommitmentMismatch: "The reveal key does not match this scent.",
+  ScentProtocol__NotAuthorized: "This wallet is not allowed to do that.",
+};
 
 // ============================================================
 // WALLET ARCHETYPES (public data, decided by on-chain metrics)
@@ -121,8 +153,77 @@ async function waitForBlocks(provider: ethers.Provider, from: number, count: num
   }
 }
 
+/** Moves the wallet to Arc if it is on another network. Returns true when it ends up on Arc. */
+async function ensureArcNetwork(eth: ethers.Eip1193Provider): Promise<boolean> {
+  try {
+    const current = await eth.request({ method: "eth_chainId" });
+    if (Number(current) === ARC_CHAIN_ID) return true;
+    await eth.request({ method: "wallet_switchEthereumChain", params: [{ chainId: `0x${ARC_CHAIN_ID.toString(16)}` }] });
+    return Number(await eth.request({ method: "eth_chainId" })) === ARC_CHAIN_ID;
+  } catch {
+    return false;
+  }
+}
+
+/** Whether this wallet has already minted, or has a sealed scent waiting. Retries, and throws if it cannot tell. */
+async function readMintStatus(address: string): Promise<{ minted: boolean; pending: number | null }> {
+  const contract = new ethers.Contract(VIRAL_CONTRACT_ADDRESS, VIRAL_ABI, statusProvider());
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const [count, pending] = await Promise.all([contract.walletMintCount(address), contract.pendingTokenId(address)]);
+      return { minted: Number(count) > 0, pending: Number(pending) > 0 ? Number(pending) : null };
+    } catch (e) {
+      lastError = e;
+      await sleep(600);
+    }
+  }
+  throw lastError;
+}
+
+// The contract's reverts are all named, so an error WITHOUT a name is a network hiccup (the public Arc RPC
+// rate-limits in bursts), not a real refusal. Those are retried instead of being shown as a failure.
+const GAS_REQUEST = 300_000n;
+const GAS_REVEAL = 2_000_000n;
+const TERMINAL_ERRORS = new Set([
+  "ScentProtocol__MaxPerWalletReached",
+  "ScentProtocol__AlreadyPending",
+  "ScentProtocol__MaxSupplyReached",
+  "ScentProtocol__WrongNetwork",
+  "ScentProtocol__TooLate",
+  "ScentProtocol__NoPendingMint",
+  "ScentProtocol__NotAuthorized",
+]);
+
+function revertName(e: unknown): string | undefined {
+  return (e as { revert?: { name?: string } | null })?.revert?.name;
+}
+
+/** Simulates a call on the public RPC as the minter. Known refusals are thrown at once; network errors are retried. */
+async function simulate(call: (c: ethers.Contract) => Promise<unknown>, tooEarlyWaitMs = 0): Promise<void> {
+  const reader = new ethers.Contract(VIRAL_CONTRACT_ADDRESS, VIRAL_ABI, statusProvider());
+  const deadline = Date.now() + tooEarlyWaitMs;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await call(reader);
+      return;
+    } catch (e) {
+      const name = revertName(e);
+      if (name === "ScentProtocol__TooEarly" && Date.now() < deadline) {
+        await sleep(900);
+        continue;
+      }
+      if (name) throw e; // a real, named refusal
+      if (attempt >= 2) return; // the network keeps failing: let the wallet decide rather than block the mint
+      await sleep(700);
+    }
+  }
+}
+
 function explainError(e: unknown): string {
-  const err = e as { code?: number | string; reason?: string; shortMessage?: string; message?: string };
+  const err = e as { code?: number | string; reason?: string; shortMessage?: string; message?: string; revert?: { name?: string } | null };
+  const known = err.revert?.name ? ERROR_TEXT[err.revert.name] : undefined;
+  if (known) return known;
   if (err.code === 4001 || err.code === "ACTION_REJECTED") return "Transaction rejected. Your scent is still waiting for you.";
   if (err.message === "cancelled") return "";
   if (err.reason?.includes("MaxPerWalletReached") || err.message?.includes("already")) return "You have already minted your wallet's scent.";
@@ -146,15 +247,17 @@ function toPerfume(p: ethers.Result): PerfumeData {
 }
 
 /** Simulate first so a failed reveal costs no gas, then send it and read the new scent. */
-async function revealAndFetch(contract: ethers.Contract, tokenId: number, preimage: string): Promise<PerfumeData> {
-  await contract.revealAndMint.staticCall(tokenId, preimage);
-  const tx = await contract.revealAndMint(tokenId, preimage);
+async function revealAndFetch(contract: ethers.Contract, from: string, tokenId: number, preimage: string): Promise<PerfumeData> {
+  // The wait is counted on the same public RPC, but a node can still be a block behind, so a "too early" answer is retried.
+  await simulate((c) => c.revealAndMint.staticCall(tokenId, preimage, { from }), 30_000);
+  const tx = await contract.revealAndMint(tokenId, preimage, { gasLimit: GAS_REVEAL });
   await tx.wait();
-  for (let attempt = 0; attempt < 6; attempt++) {
+  const reader = new ethers.Contract(VIRAL_CONTRACT_ADDRESS, VIRAL_ABI, statusProvider());
+  for (let attempt = 0; attempt < 8; attempt++) {
     try {
-      return toPerfume(await contract.getPerfume(tokenId));
+      return toPerfume(await reader.getPerfume(tokenId));
     } catch (e) {
-      if (attempt === 5) throw e;
+      if (attempt === 7) throw e;
       await sleep(1500);
     }
   }
@@ -179,6 +282,7 @@ export default function WalletScentPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [alreadyMinted, setAlreadyMinted] = useState(false);
   const [pendingId, setPendingId] = useState<number | null>(null);
+  const [statusState, setStatusState] = useState<"loading" | "ready" | "error">("loading");
 
   const alive = useRef(true);
   useEffect(() => {
@@ -188,23 +292,36 @@ export default function WalletScentPage() {
     };
   }, []);
 
-  // Restore the saved archetype and look for a mint that was started but not revealed.
+  // Restore the saved archetype.
   useEffect(() => {
     if (!address) return;
     const saved = localStorage.getItem(`scent_archetype_${address}`);
     const found = ARCHETYPES.find((a) => a.id === saved);
     if (found) setArchetype(found);
-    (async () => {
-      try {
-        const contract = new ethers.Contract(VIRAL_CONTRACT_ADDRESS, VIRAL_ABI, getReadProvider());
-        setAlreadyMinted(Number(await contract.walletMintCount(address)) > 0);
-        const pending = Number(await contract.pendingTokenId(address));
-        setPendingId(pending > 0 ? pending : null);
-      } catch (e) {
-        console.warn("Status check error:", e);
-      }
-    })();
   }, [address]);
+
+  // Look for a mint that was already done, or started but not revealed. Runs when the wallet or network
+  // changes and when the tab regains focus, so the page never offers a mint that cannot work.
+  const refreshStatus = useCallback(async () => {
+    if (!address) return;
+    setStatusState("loading");
+    try {
+      const status = await readMintStatus(address);
+      if (!alive.current) return;
+      setAlreadyMinted(status.minted);
+      setPendingId(status.pending);
+      setStatusState("ready");
+    } catch (e) {
+      console.warn("Mint status check failed:", e);
+      if (alive.current) setStatusState("error");
+    }
+  }, [address]);
+
+  useEffect(() => {
+    refreshStatus();
+    window.addEventListener("focus", refreshStatus);
+    return () => window.removeEventListener("focus", refreshStatus);
+  }, [refreshStatus, chainId]);
 
   const analyzeWallet = async () => {
     if (!address) return;
@@ -263,17 +380,30 @@ export default function WalletScentPage() {
     if (!lockedId) return setErrorMessage("Session lost. Please read your wallet again.");
 
     setErrorMessage(null);
+    const eth = (window as unknown as { ethereum?: ethers.Eip1193Provider }).ethereum;
+    if (!eth) return setErrorMessage("No wallet found. Please connect a wallet.");
+    if (!(await ensureArcNetwork(eth))) return setErrorMessage("Please switch your wallet to Arc Network (Chain ID 5042).");
+    // Check the chain again right before sealing, so a stale page can never start a mint that will revert.
+    try {
+      const fresh = await readMintStatus(address);
+      setAlreadyMinted(fresh.minted);
+      setPendingId(fresh.pending);
+      if (fresh.minted) return setErrorMessage(ERROR_TEXT.ScentProtocol__MaxPerWalletReached);
+      if (fresh.pending !== null) return setErrorMessage(ERROR_TEXT.ScentProtocol__AlreadyPending);
+    } catch {
+      return setErrorMessage("Could not check your mint status. Please try again in a moment.");
+    }
     setStage(1);
     setBlocksDone(0);
     setStep("minting");
     try {
-      const provider = new ethers.BrowserProvider((window as unknown as { ethereum: ethers.Eip1193Provider }).ethereum);
+      const provider = new ethers.BrowserProvider(eth);
       const contract = new ethers.Contract(VIRAL_CONTRACT_ADDRESS, VIRAL_ABI, await provider.getSigner());
       const seedPreimage = ethers.id(`${address.toLowerCase()}-${lockedId}`);
       const seedCommitment = ethers.keccak256(seedPreimage);
 
-      await contract.requestMint.staticCall(seedCommitment);
-      const receipt = await (await contract.requestMint(seedCommitment)).wait();
+      await simulate((c) => c.requestMint.staticCall(seedCommitment, { from: address }));
+      const receipt = await (await contract.requestMint(seedCommitment, { gasLimit: GAS_REQUEST })).wait();
       const event = receipt.logs
         .map((log: ethers.Log) => {
           try {
@@ -288,9 +418,9 @@ export default function WalletScentPage() {
       localStorage.setItem(`scent_pending_${address}`, JSON.stringify({ tokenId: newTokenId, archetypeId: lockedId }));
 
       setStage(2);
-      await waitForBlocks(provider, receipt.blockNumber, BLOCKS_TO_MATURE, setBlocksDone, () => !alive.current);
+      await waitForBlocks(statusProvider(), receipt.blockNumber, BLOCKS_TO_MATURE, setBlocksDone, () => !alive.current);
       setStage(3);
-      finish(await revealAndFetch(contract, newTokenId, seedPreimage), newTokenId);
+      finish(await revealAndFetch(contract, address, newTokenId, seedPreimage), newTokenId);
     } catch (e) {
       const message = explainError(e);
       if (message) setErrorMessage(message);
@@ -302,6 +432,9 @@ export default function WalletScentPage() {
   const handleResume = async () => {
     if (!address || pendingId === null) return;
     setErrorMessage(null);
+    const eth = (window as unknown as { ethereum?: ethers.Eip1193Provider }).ethereum;
+    if (!eth) return setErrorMessage("No wallet found. Please connect a wallet.");
+    if (!(await ensureArcNetwork(eth))) return setErrorMessage("Please switch your wallet to Arc Network (Chain ID 5042).");
     setStage(3);
     setBlocksDone(BLOCKS_TO_MATURE);
     setStep("minting");
@@ -317,18 +450,20 @@ export default function WalletScentPage() {
         for (const id of ids) {
           const preimage = ethers.id(`${address.toLowerCase()}-${id}`);
           try {
-            await contract.revealAndMint.staticCall(pendingId, preimage);
+            await simulate((c) => c.revealAndMint.staticCall(pendingId, preimage, { from: address }));
             match = { id, preimage };
             break;
-          } catch {
-            /* wrong seed or still too early, try the next one */
+          } catch (e) {
+            const name = revertName(e);
+            // Wrong seed: try the next one. Anything final (window closed, not yours) ends the search.
+            if (name && name !== "ScentProtocol__CommitmentMismatch" && name !== "ScentProtocol__TooEarly") throw e;
           }
         }
         if (!match) await sleep(1000);
       }
       if (!match) throw new Error("Could not finish the reveal. The reveal window may have closed.");
       setArchetype(ARCHETYPES.find((a) => a.id === match!.id) ?? null);
-      finish(await revealAndFetch(contract, pendingId, match.preimage), pendingId);
+      finish(await revealAndFetch(contract, address, pendingId, match.preimage), pendingId);
     } catch (e) {
       const message = explainError(e);
       if (message) setErrorMessage(message);
@@ -400,6 +535,12 @@ export default function WalletScentPage() {
               <div className="flex flex-col gap-3 pt-2">
                 {!isOnArcNetwork ? (
                   <div className="w-full rounded-xl border border-amber-500/30 bg-amber-500/20 px-6 py-3 text-center font-semibold text-amber-300">Switch to Arc Network</div>
+                ) : statusState === "loading" ? (
+                  <div className="w-full rounded-xl border border-white/10 bg-white/5 px-6 py-3 text-center font-semibold text-white/50">Checking your mint status...</div>
+                ) : statusState === "error" ? (
+                  <button onClick={refreshStatus} className="w-full rounded-xl border border-amber-500/40 bg-amber-500/10 px-6 py-3 font-semibold text-amber-300 transition-colors hover:bg-amber-500/20">Could not check your mint status. Tap to retry.</button>
+                ) : pendingId !== null ? (
+                  <button onClick={handleResume} className="w-full rounded-xl bg-amber-500 px-6 py-3 font-semibold text-black transition-colors hover:bg-amber-400">You have a sealed scent. Finish your reveal.</button>
                 ) : alreadyMinted ? (
                   <div className="w-full rounded-xl border border-emerald-500/30 bg-emerald-500/20 px-6 py-3 text-center font-semibold text-emerald-300">You have already minted your Viral Scent.</div>
                 ) : (
