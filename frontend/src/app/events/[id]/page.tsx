@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import { ethers } from "ethers";
 import Link from "next/link";
+import { getEthereum } from "@/utils/walletProvider";
 
 // Updated to the newly deployed Genesis contract address
 const GENESIS_CONTRACT_ADDRESS = "0x37D6a1c730B8DdbB70aD765B39b1edc5Dad12EF6";
@@ -44,8 +45,8 @@ export default function EventDetailPage() {
         const w = window as any;
         
         const arcNetwork = new ethers.Network("Arc Mainnet", 5042);
-        const provider = w.ethereum 
-          ? new ethers.BrowserProvider(w.ethereum, arcNetwork) 
+        const provider = getEthereum() 
+          ? new ethers.BrowserProvider(getEthereum(), arcNetwork) 
           : new ethers.JsonRpcProvider("https://rpc.mainnet.arc.io", arcNetwork);
           
         const contract = new ethers.Contract(GENESIS_CONTRACT_ADDRESS, GENESIS_ABI, provider);
@@ -54,7 +55,7 @@ export default function EventDetailPage() {
         const actualMinted = maxSupply - Number(remaining);
         setMintedCount(actualMinted);
 
-        if (w.ethereum) {
+        if (getEthereum()) {
           const signer = await provider.getSigner();
           const address = await signer.getAddress();
           
@@ -127,7 +128,7 @@ export default function EventDetailPage() {
 
   const handleMint = async () => {
     const w = window as any;
-    if (!w.ethereum) {
+    if (!getEthereum()) {
       alert("Please connect your wallet first.");
       return;
     }
@@ -135,7 +136,7 @@ export default function EventDetailPage() {
     setMinting(true);
     try {
       const arcNetwork = new ethers.Network("Arc Mainnet", 5042);
-      const provider = new ethers.BrowserProvider(w.ethereum, arcNetwork);
+      const provider = new ethers.BrowserProvider(getEthereum(), arcNetwork);
       const signer = await provider.getSigner();
       const contractWithSigner = new ethers.Contract(GENESIS_CONTRACT_ADDRESS, GENESIS_ABI, signer);
 
@@ -208,7 +209,7 @@ export default function EventDetailPage() {
     try {
       const w = window as any;
       const arcNetwork = new ethers.Network("Arc Mainnet", 5042);
-      const provider = new ethers.BrowserProvider(w.ethereum, arcNetwork);
+      const provider = new ethers.BrowserProvider(getEthereum(), arcNetwork);
       const signer = await provider.getSigner();
       const contractWithSigner = new ethers.Contract(GENESIS_CONTRACT_ADDRESS, GENESIS_ABI, signer);
 

@@ -1,3 +1,4 @@
+import { getEthereum } from "@/utils/walletProvider";
 export const ARC_CONFIG = {
   chainId: parseInt(process.env.NEXT_PUBLIC_CHAIN_ID || "5042"), // 5042 is Arc Mainnet
   rpcUrl: process.env.NEXT_PUBLIC_RPC_URL || "https://rpc.mainnet.arc.io", // Mainnet RPC
@@ -12,10 +13,10 @@ export const ARC_CONFIG = {
 
 export async function addArcNetwork() {
   const w = window as any;
-  if (typeof window === "undefined" || !w.ethereum) return false;
+  if (typeof window === "undefined" || !getEthereum()) return false;
 
   try {
-    await w.ethereum.request({
+    await getEthereum().request({
       method: "wallet_addEthereumChain",
       params: [
         {
@@ -36,10 +37,10 @@ export async function addArcNetwork() {
 
 export async function switchToArc() {
   const w = window as any;
-  if (typeof window === "undefined" || !w.ethereum) return false;
+  if (typeof window === "undefined" || !getEthereum()) return false;
 
   try {
-    await w.ethereum.request({
+    await getEthereum().request({
       method: "wallet_switchEthereumChain",
       params: [{ chainId: `0x${ARC_CONFIG.chainId.toString(16)}` }],
     });

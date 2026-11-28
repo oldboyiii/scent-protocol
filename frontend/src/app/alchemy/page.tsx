@@ -22,6 +22,7 @@ import {
 import AlchemyReveal from "@/components/AlchemyReveal";
 import type { AlchemyStatus, HybridInfo, ParentInfo } from "@/components/AlchemyReveal";
 import ScentCrest from "@/components/ScentCrest";
+import { getEthereum } from "@/utils/walletProvider";
 
 // Functions the page needs that the shared ABI may not list yet. Duplicates are ignored by ethers.
 const ALCHEMY_EXTRA_ABI = [
@@ -60,7 +61,7 @@ const mainAt = (runner: ethers.ContractRunner) => new ethers.Contract(CONTRACT_A
 const storageKey = (user: string) => `scent-alchemy-pending:${user.toLowerCase()}`;
 
 async function getSigner() {
-  const eth = (window as unknown as { ethereum?: ethers.Eip1193Provider }).ethereum;
+  const eth = getEthereum();
   if (!eth) throw new Error("No wallet found. Connect a wallet first.");
   return new ethers.BrowserProvider(eth).getSigner();
 }
@@ -68,7 +69,7 @@ async function getSigner() {
 // The wallet's own node is the one that will receive the transaction, so measure readiness there.
 // A public RPC can be a few blocks ahead of the node behind the wallet.
 function readerProvider(): ethers.Provider {
-  const eth = typeof window !== "undefined" ? (window as unknown as { ethereum?: ethers.Eip1193Provider }).ethereum : undefined;
+  const eth = typeof window !== "undefined" ? getEthereum() : undefined;
   return eth ? new ethers.BrowserProvider(eth) : getProvider();
 }
 

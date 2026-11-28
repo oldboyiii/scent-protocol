@@ -1,4 +1,5 @@
 import { ethers } from "ethers";
+import { getEthereum } from "@/utils/walletProvider";
 
 // Deployed Marketplace Contract Address on Arc Mainnet
 export const MARKETPLACE_ADDRESS = "0xe7Cc5d3e31AB0b2F8f1bFAc0A3FeB17b37333120";
@@ -110,9 +111,9 @@ export class ArcSigner {
  */
 export const getArcSigner = async (): Promise<ArcSigner> => {
   const win = window as any;
-  if (!win.ethereum) throw new Error("No Ethereum provider found");
+  if (!getEthereum()) throw new Error("No Ethereum provider found");
   
-  const provider = new ethers.BrowserProvider(win.ethereum);
+  const provider = new ethers.BrowserProvider(getEthereum());
   patchProviderForArc(provider);
   
   const signer = await provider.getSigner();

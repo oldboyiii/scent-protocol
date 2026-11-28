@@ -5,6 +5,7 @@ import { ethers } from "ethers";
 import { useToast } from "@/components/ToastProvider";
 import { MintContext } from "@/components/AIAdvisor";
 import MintProgress from "@/components/wallet-scent/MintProgress";
+import { getEthereum } from "@/utils/walletProvider";
 import {
   getContract,
   getUSDCContract,
@@ -41,8 +42,8 @@ export default function MintForm({ onMinted, advisorContext }: MintFormProps) {
     const fetchPrice = async () => {
       try {
         const w = window as any;
-        if (w.ethereum) {
-          const provider = new ethers.BrowserProvider(w.ethereum);
+        if (getEthereum()) {
+          const provider = new ethers.BrowserProvider(getEthereum());
           const contract = getContract(provider);
           const price = await contract.getMintPrice();
           setMintPrice(ethers.formatUnits(price, 6));
@@ -73,7 +74,7 @@ export default function MintForm({ onMinted, advisorContext }: MintFormProps) {
   // Step 1: Request mint (commits to minting, reserves tokenId)
   const handleRequestMint = async () => {
     const w = window as any;
-    if (!w.ethereum) {
+    if (!getEthereum()) {
       addToast("Please connect your wallet first", "error");
       return;
     }
@@ -83,7 +84,7 @@ export default function MintForm({ onMinted, advisorContext }: MintFormProps) {
     const toastId = addToast("Confirm the transaction in your wallet...", "loading");
 
     try {
-      const provider = new ethers.BrowserProvider(w.ethereum);
+      const provider = new ethers.BrowserProvider(getEthereum());
       const signer = await provider.getSigner();
       const userAddress = await signer.getAddress();
 
@@ -162,7 +163,7 @@ export default function MintForm({ onMinted, advisorContext }: MintFormProps) {
 
     try {
       const w = window as any;
-      const provider = new ethers.BrowserProvider(w.ethereum);
+      const provider = new ethers.BrowserProvider(getEthereum());
       const signer = await provider.getSigner();
       const contract = getContract(signer);
 

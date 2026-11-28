@@ -12,6 +12,7 @@ import ShareCard from "@/components/ShareCard";
 import ScentCrest from "@/components/ScentCrest";
 import FitTitle from "@/components/FitTitle";
 import ScentPlayer from "@/components/sound/ScentPlayer";
+import { getEthereum } from "@/utils/walletProvider";
 
 // ============================================================
 // CONTRACT ADDRESSES & ABIs
@@ -337,8 +338,8 @@ export default function NFTDetailPage() {
       setLoading(true);
       setError(null);
       try {
-        const provider = (typeof window !== "undefined" && (window as any).ethereum)
-          ? new ethers.BrowserProvider((window as any).ethereum)
+        const provider = (typeof window !== "undefined" && getEthereum())
+          ? new ethers.BrowserProvider(getEthereum())
           : new ethers.JsonRpcProvider("https://rpc.mainnet.arc.io");
 
         let found = false;
@@ -471,8 +472,8 @@ export default function NFTDetailPage() {
     async function checkOwnership() {
       if (!userAddress || !contractParam || !id) return;
       try {
-        const provider = (typeof window !== "undefined" && (window as any).ethereum)
-          ? new ethers.BrowserProvider((window as any).ethereum)
+        const provider = (typeof window !== "undefined" && getEthereum())
+          ? new ethers.BrowserProvider(getEthereum())
           : new ethers.JsonRpcProvider("https://rpc.mainnet.arc.io");
         const owner = await new ethers.Contract(contractParam, ERC721_ABI, provider).ownerOf(id);
         setIsOwner(owner.toLowerCase() === userAddress.toLowerCase());
@@ -488,8 +489,8 @@ export default function NFTDetailPage() {
     async function fetchOffersData() {
       if (!contractParam || !id) return;
       try {
-        const provider: ethers.Provider = (typeof window !== "undefined" && (window as any).ethereum)
-          ? new ethers.BrowserProvider((window as any).ethereum)
+        const provider: ethers.Provider = (typeof window !== "undefined" && getEthereum())
+          ? new ethers.BrowserProvider(getEthereum())
           : new ethers.JsonRpcProvider("https://rpc.mainnet.arc.io");
         const marketplace = new ethers.Contract(MARKETPLACE_ADDRESS, MARKETPLACE_ABI, provider);
         const offerers = await fetchOfferers(contractParam, id, provider);
@@ -524,7 +525,7 @@ export default function NFTDetailPage() {
     if (!userAddress || !contractParam || !id || !offerPrice) return;
     setOfferLoading(true);
     try {
-      const provider = new ethers.BrowserProvider((window as any).ethereum);
+      const provider = new ethers.BrowserProvider(getEthereum());
       const signer = await provider.getSigner();
       const marketplace = new ethers.Contract(MARKETPLACE_ADDRESS, MARKETPLACE_ABI, signer);
       const usdc = new ethers.Contract(USDC_ADDRESS, USDC_ABI, signer);
@@ -568,7 +569,7 @@ export default function NFTDetailPage() {
     if (!confirm(`Accept offer of ${ethers.formatUnits(price, 6)} USDC?`)) return;
     setOfferLoading(true);
     try {
-      const provider = new ethers.BrowserProvider((window as any).ethereum);
+      const provider = new ethers.BrowserProvider(getEthereum());
       const signer = await provider.getSigner();
       const marketplace = new ethers.Contract(MARKETPLACE_ADDRESS, MARKETPLACE_ABI, signer);
       const nftContract = new ethers.Contract(contractParam, ERC721_ABI, signer);
@@ -591,7 +592,7 @@ export default function NFTDetailPage() {
     if (!confirm("Cancel your active offer?")) return;
     setOfferLoading(true);
     try {
-      const provider = new ethers.BrowserProvider((window as any).ethereum);
+      const provider = new ethers.BrowserProvider(getEthereum());
       const signer = await provider.getSigner();
       const marketplace = new ethers.Contract(MARKETPLACE_ADDRESS, MARKETPLACE_ABI, signer);
       await (await marketplace.cancelOffer(contractParam, id)).wait();

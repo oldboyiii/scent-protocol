@@ -11,6 +11,7 @@ import MintProgress from "@/components/wallet-scent/MintProgress";
 import ScentBottle from "@/components/wallet-scent/ScentBottle";
 import ScentScan from "@/components/wallet-scent/ScentScan";
 import type { ScanMetrics } from "@/components/wallet-scent/ScentScan";
+import { getEthereum } from "@/utils/walletProvider";
 
 // ============================================================
 // CONTRACT CONFIGURATION
@@ -109,7 +110,7 @@ const RARITY_NAMES = ["Common", "Rare", "Epic", "Legendary"];
 const CONFETTI_BY_RARITY = [40, 70, 110, 170];
 
 function getReadProvider(): ethers.Provider {
-  const eth = typeof window !== "undefined" ? (window as unknown as { ethereum?: ethers.Eip1193Provider }).ethereum : undefined;
+  const eth = typeof window !== "undefined" ? getEthereum() : undefined;
   return eth ? new ethers.BrowserProvider(eth) : new ethers.JsonRpcProvider(ARC_RPC);
 }
 
@@ -380,7 +381,7 @@ export default function WalletScentPage() {
     if (!lockedId) return setErrorMessage("Session lost. Please read your wallet again.");
 
     setErrorMessage(null);
-    const eth = (window as unknown as { ethereum?: ethers.Eip1193Provider }).ethereum;
+    const eth = getEthereum();
     if (!eth) return setErrorMessage("No wallet found. Please connect a wallet.");
     if (!(await ensureArcNetwork(eth))) return setErrorMessage("Please switch your wallet to Arc Network (Chain ID 5042).");
     // Check the chain again right before sealing, so a stale page can never start a mint that will revert.
@@ -432,14 +433,14 @@ export default function WalletScentPage() {
   const handleResume = async () => {
     if (!address || pendingId === null) return;
     setErrorMessage(null);
-    const eth = (window as unknown as { ethereum?: ethers.Eip1193Provider }).ethereum;
+    const eth = getEthereum();
     if (!eth) return setErrorMessage("No wallet found. Please connect a wallet.");
     if (!(await ensureArcNetwork(eth))) return setErrorMessage("Please switch your wallet to Arc Network (Chain ID 5042).");
     setStage(3);
     setBlocksDone(BLOCKS_TO_MATURE);
     setStep("minting");
     try {
-      const provider = new ethers.BrowserProvider((window as unknown as { ethereum: ethers.Eip1193Provider }).ethereum);
+      const provider = new ethers.BrowserProvider(getEthereum());
       const contract = new ethers.Contract(VIRAL_CONTRACT_ADDRESS, VIRAL_ABI, await provider.getSigner());
       const savedPending = JSON.parse(localStorage.getItem(`scent_pending_${address}`) || "null") as { archetypeId?: string } | null;
       const savedId = localStorage.getItem(`scent_archetype_${address}`);

@@ -11,6 +11,7 @@ import FitTitle from "@/components/FitTitle";
 import { loadActiveOffers } from "@/utils/offers";
 import { evolve } from "@/utils/evolution";
 import EvolutionBadge from "@/components/EvolutionBadge";
+import { getEthereum } from "@/utils/walletProvider";
 
 // ============================================================
 // CONTRACT ADDRESSES
@@ -236,8 +237,8 @@ export default function CollectionPage() {
 
       try {
         const w = window as any;
-        const provider = w.ethereum
-          ? new ethers.BrowserProvider(w.ethereum)
+        const provider = getEthereum()
+          ? new ethers.BrowserProvider(getEthereum())
           : new ethers.JsonRpcProvider("https://rpc.mainnet.arc.io");
 
         try {
@@ -290,7 +291,7 @@ export default function CollectionPage() {
 
       try {
         const w = window as any;
-        const provider = w.ethereum ? new ethers.BrowserProvider(w.ethereum) : new ethers.JsonRpcProvider("https://rpc.mainnet.arc.io");
+        const provider = getEthereum() ? new ethers.BrowserProvider(getEthereum()) : new ethers.JsonRpcProvider("https://rpc.mainnet.arc.io");
         const marketplace = new ethers.Contract(MARKETPLACE_ADDRESS, MARKETPLACE_ABI, provider);
 
         // Collect all active listings across all collections
@@ -310,7 +311,7 @@ export default function CollectionPage() {
 
         // Part 1: Fetch ScentProtocol V3 NFTs
         try {
-          const contract = w.ethereum ? getContract(new ethers.BrowserProvider(w.ethereum)) : getContract(new ethers.JsonRpcProvider("https://rpc.mainnet.arc.io"));
+          const contract = getEthereum() ? getContract(new ethers.BrowserProvider(getEthereum())) : getContract(new ethers.JsonRpcProvider("https://rpc.mainnet.arc.io"));
           const balanceNum = Number(await contract.balanceOf(address));
 
           if (balanceNum > 0) {
@@ -532,7 +533,7 @@ export default function CollectionPage() {
     try {
       setListingStatus("approving");
       const w = window as any;
-      const provider = new ethers.BrowserProvider(w.ethereum);
+      const provider = new ethers.BrowserProvider(getEthereum());
       const signer = await provider.getSigner();
       const userAddress = await signer.getAddress();
 
@@ -601,7 +602,7 @@ export default function CollectionPage() {
     try {
       setListingStatus("listing");
       const w = window as any;
-      const provider = new ethers.BrowserProvider(w.ethereum);
+      const provider = new ethers.BrowserProvider(getEthereum());
       const signer = await provider.getSigner();
       const marketplaceContract = new ethers.Contract(MARKETPLACE_ADDRESS, MARKETPLACE_ABI, signer);
 

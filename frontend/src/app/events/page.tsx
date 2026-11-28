@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { ethers } from "ethers";
+import { getEthereum } from "@/utils/walletProvider";
 
 interface EventItem {
   id: string;
@@ -83,8 +84,8 @@ export default function EventsPage() {
     async function fetchMintedCount() {
       try {
         const w = window as any;
-        const provider = w.ethereum 
-          ? new ethers.BrowserProvider(w.ethereum) 
+        const provider = getEthereum() 
+          ? new ethers.BrowserProvider(getEthereum()) 
           : new ethers.JsonRpcProvider("https://rpc.mainnet.arc.io");
           
         const genesisContract = new ethers.Contract(GENESIS_CONTRACT_ADDRESS, GENESIS_ABI, provider);

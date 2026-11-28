@@ -7,6 +7,7 @@ import EvolutionBadge from "@/components/EvolutionBadge";
 import SlideOver from "@/components/SlideOver";
 import { EVOLUTION_ADDRESS, evolve, getEvolution, startHoldingStreak } from "@/utils/evolution";
 import type { Evolution } from "@/utils/evolution";
+import { getEthereum } from "@/utils/walletProvider";
 
 const READ_RPC = "https://rpc.mainnet.arc.io";
 const STREAK_GOAL_DAYS = 30;
@@ -114,7 +115,7 @@ function EvolutionDetails({ nft, tokenId, baseRarity, createdAt, isOwner }: Prop
     setBusy(true);
     setError(null);
     try {
-      const eth = (window as unknown as { ethereum?: ethers.Eip1193Provider }).ethereum;
+      const eth = getEthereum();
       if (!eth) throw new Error("No wallet found.");
       const signer = await new ethers.BrowserProvider(eth).getSigner();
       await startHoldingStreak(signer, nft, tokenId);

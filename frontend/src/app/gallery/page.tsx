@@ -7,6 +7,7 @@ import { getContract } from "@/utils/contract";
 import ScentCrest from "@/components/ScentCrest";
 import EvolutionBadge from "@/components/EvolutionBadge";
 import { evolve } from "@/utils/evolution";
+import { getEthereum } from "@/utils/walletProvider";
 import FitTitle from "@/components/FitTitle"; // 
 
 // --- CONTRACT ADDRESSES ---
@@ -257,8 +258,8 @@ export default function GalleryPage() {
 
       try {
         const w = window as any;
-        const provider = w.ethereum 
-          ? new ethers.BrowserProvider(w.ethereum) 
+        const provider = getEthereum() 
+          ? new ethers.BrowserProvider(getEthereum()) 
           : new ethers.JsonRpcProvider("https://rpc.mainnet.arc.io");
         
         const nftContract = getContract(provider);

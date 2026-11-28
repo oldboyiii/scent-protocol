@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ethers } from "ethers";
+import { getEthereum } from "@/utils/walletProvider";
 
 export const GENESIS_CONTRACT_ADDRESS = "0x37D6a1c730B8DdbB70aD765B39b1edc5Dad12EF6";
 export const MAX_SUPPLY = 100;
@@ -49,7 +50,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const readProvider = () => new ethers.JsonRpcProvider(RPC_URL);
 
 function walletProvider(): ethers.BrowserProvider {
-  const eth = (window as unknown as { ethereum?: ethers.Eip1193Provider }).ethereum;
+  const eth = getEthereum();
   if (!eth) throw new Error("No wallet found. Connect a wallet first.");
   return new ethers.BrowserProvider(eth);
 }
