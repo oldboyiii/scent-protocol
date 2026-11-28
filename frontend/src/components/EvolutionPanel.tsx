@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ethers } from "ethers";
 import EvolutionBadge from "@/components/EvolutionBadge";
-import SlideOver from "@/components/SlideOver";
+import CardFlyout from "@/components/CardFlyout";
 import { EVOLUTION_ADDRESS, evolve, getEvolution, startHoldingStreak } from "@/utils/evolution";
 import type { Evolution } from "@/utils/evolution";
 import { getEthereum } from "@/utils/walletProvider";
@@ -44,9 +44,8 @@ interface Props {
 }
 
 /**
- * Full evolution details (shown inside the slide-out panel). The stage, note and projected rarity are worked out locally
- * from the creation time. The ScentEvolution contract is then asked the same question: when it agrees
- * the panel says so, and it supplies the holding streak, which only the chain knows.
+ * Full evolution details: summary, preview buttons and holding streak.
+ * Rendered inside the flyout so the card itself stays short.
  */
 function EvolutionDetails({ nft, tokenId, baseRarity, createdAt, isOwner }: Props) {
   const local = useMemo(() => evolve(nft, tokenId, baseRarity, createdAt), [nft, tokenId, baseRarity, createdAt]);
@@ -258,19 +257,29 @@ const ROW_STYLE = [
 
 /**
  * One compact row for the detail card: the stage and age at a glance. Tapping it opens the full details
- * (evolution summary, holding streak and preview) in a slide-out panel so the card stays short.
- * A shared preview link (?previewAge=N) opens the panel straight away.
+ * (evolution summary, holding streak and preview) in a flyout attached to the card, so the card stays short
+ * and the panel is clearly tied to this NFT. On phones and narrow windows the flyout falls back to a bottom
+ * sheet through SlideOver. The wallet drawer is a separate, viewport-edge panel, so the two no longer clash.
+ * A shared preview link (?previewAge=N) opens the flyout straight away.
  */
 export default function EvolutionPanel(props: Props) {
   const { nft, tokenId, baseRarity, createdAt } = props;
   const local = useMemo(() => evolve(nft, tokenId, baseRarity, createdAt), [nft, tokenId, baseRarity, createdAt]);
   const searchParams = useSearchParams();
   const previewing = /^\d{1,4}$/.test(searchParams.get("previewAge") ?? "");
-  const [open, setOpen] = useState(previewing);
+  const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
 
+  // Find the card this panel belongs to. The detail page marks it with data-evolution-anchor.
   useEffect(() => {
-    if (previewing) setOpen(true);
-  }, [previewing]);
+    const el = document.querySelector("[data-evolution-anchor]");
+    if (el) setAnchor(el as HTMLElement);
+  }, []);
+
+  // A preview link opens the flyout automatically, once the anchor exists.
+  useEffect(() => {
+    if (previewing && anchor) setOpen(true);
+  }, [previewing, anchor]);
 
   if (!local) return null;
   const st = ROW_STYLE[Math.min(local.stage, 3)];
@@ -280,8 +289,8 @@ export default function EvolutionPanel(props: Props) {
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
-        aria-haspopup="dialog"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
         className="group flex min-h-[56px] w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-left transition-colors hover:border-white/25 hover:bg-white/[0.07]"
       >
         <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -309,9 +318,9 @@ export default function EvolutionPanel(props: Props) {
         </span>
       </button>
 
-      <SlideOver open={open} onClose={() => setOpen(false)} title="Evolution">
+      <CardFlyout open={open} onClose={() => setOpen(false)} title="Evolution" anchorEl={anchor}>
         <EvolutionDetails {...props} />
-      </SlideOver>
+      </CardFlyout>
     </>
   );
 }
