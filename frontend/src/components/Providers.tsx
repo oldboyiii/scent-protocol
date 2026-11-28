@@ -4,6 +4,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { WagmiProvider } from "wagmi";
 import WalletSync from "@/components/WalletSync";
+import NetworkWarning from "@/components/NetworkWarning";
 import { config } from "@/config/wagmi";
 import { useState } from "react";
 
@@ -14,6 +15,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <WagmiProvider config={config}>
       <QueryClientProvider client={queryClient}>
         <WalletSync />
+        <NetworkWarning />
         {children}
       </QueryClientProvider>
     </WagmiProvider>
