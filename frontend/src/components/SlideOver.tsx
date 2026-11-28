@@ -20,6 +20,9 @@ const EXIT_MS = 260;
  *
  * Rendered through a portal into document.body: the Navbar uses backdrop-blur, which would otherwise
  * become the containing block for this fixed panel and shrink it to the header's height.
+ *
+ * The portal is removed from the DOM when closed (not just hidden) so it never intercepts clicks
+ * on the page underneath — that was the bug that made the Connect Wallet button unclickable.
  */
 export default function SlideOver({ open, onClose, title, children }: SlideOverProps) {
   const [mounted, setMounted] = useState(false);
@@ -32,6 +35,7 @@ export default function SlideOver({ open, onClose, title, children }: SlideOverP
   // Portal target only exists on the client.
   useEffect(() => setMounted(true), []);
 
+  // Mount/unmount animation. Reverse on close.
   useEffect(() => {
     if (!mounted) return;
     if (open) {
@@ -54,10 +58,12 @@ export default function SlideOver({ open, onClose, title, children }: SlideOverP
     };
   }, [open]);
 
+  // Focus the close button once the panel has animated in.
   useEffect(() => {
     if (shown) closeRef.current?.focus();
   }, [shown]);
 
+  // Keyboard handling: Escape closes, Tab traps focus inside the panel.
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -83,7 +89,9 @@ export default function SlideOver({ open, onClose, title, children }: SlideOverP
     return () => document.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  if (!mounted) return null;
+  // Don't render anything when closed AND the exit animation has finished.
+  // This is critical: a hidden fixed panel would still intercept clicks on the page.
+  if (!mounted || (!open && !shown)) return null;
 
   return createPortal(
     <div className="fixed inset-0 z-[120]" role="presentation">
