@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Logo from "./Logo";
-import { ConnectKitButton } from "connectkit";
+import WalletButton from "@/components/WalletButton";
 import { useAccount } from "wagmi";
 
 const getNetworkName = (chainId: number, networkName: string): string => {
@@ -81,16 +81,7 @@ export default function Navbar() {
             </span>
           )}
 
-          <ConnectKitButton.Custom>
-            {({ show, isConnected, ensName, truncatedAddress }) => (
-              <button
-                onClick={show}
-                className="px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-medium text-white hover:bg-white/10 transition-all"
-              >
-                {isConnected ? (ensName || truncatedAddress) : "Connect Wallet"}
-              </button>
-            )}
-          </ConnectKitButton.Custom>
+          <WalletButton />
 
           <button
             type="button"
