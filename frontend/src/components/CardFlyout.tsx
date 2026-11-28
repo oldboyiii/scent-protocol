@@ -138,6 +138,8 @@ export default function CardFlyout({ open, onClose, title, anchorEl, rarity = 0,
       aria-labelledby={titleId}
       className="absolute z-20 flex flex-col overflow-hidden rounded-2xl backdrop-blur-xl transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none"
       style={{
+        // The card's parent uses `space-y-*`, which would add a top margin to this extra child and push it down.
+        margin: 0,
         top: placement.top,
         left: placement.left,
         width: placement.width,
