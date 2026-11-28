@@ -38,20 +38,23 @@ interface CardFlyoutProps {
 function measure(anchor: HTMLElement, container: HTMLElement): Placement | null {
   if (window.innerWidth < MIN_VIEWPORT) return null;
   const r = anchor.getBoundingClientRect();
+  const c = container.getBoundingClientRect();
   const width = (room: number) => Math.min(WIDTH, room);
   const roomRight = window.innerWidth - r.right - GAP - EDGE;
   const roomLeft = r.left - GAP - EDGE;
-  // Offsets are relative to the same positioned parent as the card, so the panel moves with the card.
-  const top = anchor.offsetTop;
-  const height = Math.max(anchor.offsetHeight, MIN_HEIGHT);
+  // Measured from where the card is actually drawn (transforms and animations included), relative to the
+  // same positioned parent, so the panel lines up with the card's top edge and moves with it.
+  const top = Math.round(r.top - c.top - container.clientTop);
+  const cardLeft = r.left - c.left - container.clientLeft;
+  const cardRight = r.right - c.left - container.clientLeft;
+  const height = Math.max(Math.round(r.height), MIN_HEIGHT);
   if (roomRight >= MIN_PANEL_WIDTH) {
-    return { side: "right", top, height, width: width(roomRight), left: anchor.offsetLeft + anchor.offsetWidth + GAP };
+    return { side: "right", top, height, width: Math.round(width(roomRight)), left: Math.round(cardRight + GAP) };
   }
   if (roomLeft >= MIN_PANEL_WIDTH) {
-    const w = width(roomLeft);
-    return { side: "left", top, height, width: w, left: anchor.offsetLeft - GAP - w };
+    const w = Math.round(width(roomLeft));
+    return { side: "left", top, height, width: w, left: Math.round(cardLeft - GAP - w) };
   }
-  void container;
   return null;
 }
 
