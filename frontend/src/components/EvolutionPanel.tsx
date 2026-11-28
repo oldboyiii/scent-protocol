@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ethers } from "ethers";
 import EvolutionBadge from "@/components/EvolutionBadge";
-import SlideOver from "@/components/SlideOver";
+import CardFlyout from "@/components/CardFlyout";
 import { EVOLUTION_ADDRESS, evolve, getEvolution, startHoldingStreak } from "@/utils/evolution";
 import type { Evolution } from "@/utils/evolution";
+import { getEthereum } from "@/utils/walletProvider";
 
 const READ_RPC = "https://rpc.mainnet.arc.io";
 const STREAK_GOAL_DAYS = 30;
@@ -114,7 +115,7 @@ function EvolutionDetails({ nft, tokenId, baseRarity, createdAt, isOwner }: Prop
     setBusy(true);
     setError(null);
     try {
-      const eth = (window as unknown as { ethereum?: ethers.Eip1193Provider }).ethereum;
+      const eth = getEthereum();
       if (!eth) throw new Error("No wallet found.");
       const signer = await new ethers.BrowserProvider(eth).getSigner();
       await startHoldingStreak(signer, nft, tokenId);
@@ -266,6 +267,18 @@ export default function EvolutionPanel(props: Props) {
   const searchParams = useSearchParams();
   const previewing = /^\d{1,4}$/.test(searchParams.get("previewAge") ?? "");
   const [open, setOpen] = useState(previewing);
+  const rowRef = useRef<HTMLButtonElement>(null);
+  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
+
+  // The panel opens next to the card this row lives in.
+  useEffect(() => {
+    const el = rowRef.current;
+    setAnchorEl(
+      el
+        ? (el.closest("[data-evolution-anchor]") as HTMLElement | null) ?? (el.closest(".overflow-hidden.rounded-2xl") as HTMLElement | null)
+        : null
+    );
+  }, [local?.stage]);
 
   useEffect(() => {
     if (previewing) setOpen(true);
@@ -278,9 +291,11 @@ export default function EvolutionPanel(props: Props) {
   return (
     <>
       <button
+        ref={rowRef}
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => setOpen((o) => !o)}
         aria-haspopup="dialog"
+        aria-expanded={open}
         className="group flex min-h-[56px] w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-left transition-colors hover:border-white/25 hover:bg-white/[0.07]"
       >
         <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -308,9 +323,9 @@ export default function EvolutionPanel(props: Props) {
         </span>
       </button>
 
-      <SlideOver open={open} onClose={() => setOpen(false)} title="Evolution">
+      <CardFlyout open={open} onClose={() => setOpen(false)} title="Evolution" anchorEl={anchorEl} rarity={baseRarity}>
         <EvolutionDetails {...props} />
-      </SlideOver>
+      </CardFlyout>
     </>
   );
 }
