@@ -46,7 +46,7 @@ export default function NetworkWarning() {
   }
 
   return (
-    <div className="fixed top-16 left-0 right-0 z-40 px-4 pointer-events-none">
+    <div className="fixed top-20 left-0 right-0 z-40 px-4 pointer-events-none">
       <div className="mx-auto max-w-2xl pointer-events-auto">
         <div className="rounded-2xl border border-amber-400/50 bg-gradient-to-r from-amber-500/20 to-orange-500/20 backdrop-blur-xl shadow-2xl shadow-amber-500/20 p-4 flex items-center gap-4">
           {/* Warning icon */}
