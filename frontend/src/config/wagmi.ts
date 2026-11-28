@@ -9,7 +9,7 @@ const arcMainnet = {
   name: "Arc Network",
   nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 },
   rpcUrls: {
-    default: { http: ["https://rpc.mainnet.arc.io"] }, // Updated to correct Mainnet RPC
+    default: { http: ["https://rpc.mainnet.arc.io"] },
     public: { http: ["https://rpc.mainnet.arc.io"] },
   },
   blockExplorers: {
@@ -40,6 +40,8 @@ export const config = createConfig({
     [sepolia.id]: http(),
     [arcMainnet.id]: http(),
   },
+  // Each browser wallet announces itself (EIP-6963), so MetaMask, Rabby and the rest are listed separately.
+  multiInjectedProviderDiscovery: true,
   // Explicitly assign safe storage and enable SSR
   storage: safeStorage,
   ssr: true, 
