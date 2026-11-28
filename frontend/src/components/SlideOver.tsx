@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 
 interface SlideOverProps {
@@ -16,40 +17,42 @@ const EXIT_MS = 260;
 /**
  * Side panel on desktop, bottom sheet on phones. Closes on Escape, on a tap outside, or with the close button.
  * Keeps keyboard focus inside while open and returns it to whatever opened it.
+ *
+ * Rendered through a portal into document.body: the Navbar uses backdrop-blur, which would otherwise
+ * become the containing block for this fixed panel and shrink it to the header's height.
  */
 export default function SlideOver({ open, onClose, title, children }: SlideOverProps) {
-  const [mounted, setMounted] = useState(open);
+  const [mounted, setMounted] = useState(false);
   const [shown, setShown] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
 
-  // Mount, then flip `shown` on the next frame so the transition runs. Reverse on close.
+  // Portal target only exists on the client.
+  useEffect(() => setMounted(true), []);
+
   useEffect(() => {
+    if (!mounted) return;
     if (open) {
       openerRef.current = document.activeElement as HTMLElement | null;
-      setMounted(true);
       const raf = requestAnimationFrame(() => setShown(true));
       return () => cancelAnimationFrame(raf);
     }
     setShown(false);
-    const t = window.setTimeout(() => {
-      setMounted(false);
-      openerRef.current?.focus?.();
-    }, EXIT_MS);
+    const t = window.setTimeout(() => openerRef.current?.focus?.(), EXIT_MS);
     return () => window.clearTimeout(t);
-  }, [open]);
+  }, [open, mounted]);
 
   // Lock page scroll while the panel is on screen.
   useEffect(() => {
-    if (!mounted) return;
+    if (!open) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = previous;
     };
-  }, [mounted]);
+  }, [open]);
 
   useEffect(() => {
     if (shown) closeRef.current?.focus();
@@ -82,7 +85,7 @@ export default function SlideOver({ open, onClose, title, children }: SlideOverP
 
   if (!mounted) return null;
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[120]" role="presentation">
       <div
         className={`absolute inset-0 bg-black/30 transition-opacity duration-200 motion-reduce:transition-none ${shown ? "opacity-100" : "opacity-0"}`}
@@ -94,7 +97,7 @@ export default function SlideOver({ open, onClose, title, children }: SlideOverP
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`absolute bottom-0 left-0 right-0 flex max-h-[85vh] flex-col rounded-t-3xl border border-white/20 bg-gradient-to-b from-[#4a3099]/95 to-[#32207a]/95 shadow-2xl backdrop-blur-xl transition-transform duration-[260ms] ease-out motion-reduce:transition-none md:bottom-0 md:left-auto md:top-0 md:max-h-none md:w-[420px] md:rounded-l-3xl md:rounded-tr-none ${
+        className={`absolute inset-x-0 bottom-0 flex max-h-[85vh] flex-col rounded-t-3xl border border-white/20 bg-gradient-to-b from-[#4a3099]/95 to-[#32207a]/95 shadow-2xl backdrop-blur-xl transition-transform duration-[260ms] ease-out motion-reduce:transition-none md:inset-y-0 md:inset-x-auto md:right-0 md:w-[420px] md:max-h-none md:rounded-none ${
           shown ? "translate-x-0 translate-y-0" : "translate-y-full md:translate-x-full md:translate-y-0"
         }`}
       >
@@ -116,6 +119,7 @@ export default function SlideOver({ open, onClose, title, children }: SlideOverP
         </div>
         <div className="flex-1 overflow-y-auto overscroll-contain p-4">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
