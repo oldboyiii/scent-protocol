@@ -637,7 +637,7 @@ export default function NFTDetailPage() {
         ← Back
       </button>
 
-      <div className={`group relative rounded-2xl p-6 backdrop-blur-xl bg-gradient-to-br ${style.bg} ${style.glow} border ${style.border} overflow-hidden transition-all duration-500`}>
+            <div data-evolution-anchor="nft-card" className={`group relative rounded-2xl p-6 backdrop-blur-xl bg-gradient-to-br ${style.bg} ${style.glow} border ${style.border} overflow-hidden transition-all duration-500`}>
         
         {(isGenesis || isMFW || isViral || isHybrid) && (
           <div className="absolute inset-0 rounded-2xl pointer-events-none" style={{
