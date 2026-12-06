@@ -127,7 +127,7 @@ All contracts below are deployed and verified on Arc Testnet:
 
 ### ✅ Phase 1.5: Marketplace Launch
 - [x] Peer-to-peer NFT trading platform
-- [x] Fixed price & auction listing types
+- [x] Fixed price listings & escrowed offers
 - [x] Royalty enforcement on secondary sales
 - [x] Rarity-based filtering & search
 
@@ -146,13 +146,14 @@ All contracts below are deployed and verified on Arc Testnet:
 
 ### 🔮 Phase 4: Cross-Chain Expansion & Virtual Worlds
 - [ ] CCTP (Cross-Chain Transfer Protocol) integration for seamless multi-chain onboarding
+- [ ] Gas Sponsorship (Paymaster): fully gasless Viral Free-Mint for non-crypto-native users
 - [ ] Web2.5 creator onboarding from Ethereum, Base, and Arbitrum
 - [ ] Unified liquidity across chains — zero fragmentation
 - [ ] Dynamic Environment Scents: NFTs adapt to seasons via Oracles
 - [ ] Avatar scent status & wearable fragrance in virtual worlds
 
 ### 🌍 Phase 5: Phygital Reality & Global Partnerships
-- [ ] Partnerships with luxury perfume houses & fashion brands
+- [ ] Partnerships with independent niche perfume brands for white-label minting
 - [ ] Physical Redemption: Top rarity holders claim real perfume samples
 - [ ] Cross-platform NFT interoperability for real-world utility
 - [ ] Global logistics & compliant distribution for physical claims
