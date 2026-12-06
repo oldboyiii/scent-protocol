@@ -83,11 +83,10 @@ export default function EventsPage() {
   useEffect(() => {
     async function fetchMintedCount() {
       try {
-        const w = window as any;
-        const provider = getEthereum() 
-          ? new ethers.BrowserProvider(getEthereum()) 
+        const provider = getEthereum()
+          ? new ethers.BrowserProvider(getEthereum())
           : new ethers.JsonRpcProvider("https://rpc.mainnet.arc.io");
-          
+
         const genesisContract = new ethers.Contract(GENESIS_CONTRACT_ADDRESS, GENESIS_ABI, provider);
         const genesisRemaining = await genesisContract.getRemainingSupply();
         const genesisMinted = 100 - Number(genesisRemaining);
@@ -123,7 +122,6 @@ export default function EventsPage() {
 
   return (
     <div className="max-w-6xl mx-auto py-16 px-4 relative z-10">
-      {/* ✅ ИСПРАВЛЕННЫЙ ЗАГОЛОВОК (без дублирования и лишних тегов) */}
       <header className="mb-12 text-center">
         <p className="mb-4 text-[11px] font-semibold uppercase tracking-[0.28em] text-amber-300/80">
           Events
@@ -135,6 +133,31 @@ export default function EventsPage() {
           Limited-time collections, exclusive drops, and special collaborations. Each event is a unique moment in digital perfumery history.
         </p>
       </header>
+
+      {/* Daily game */}
+      <Link
+        href="/game"
+        className="group mx-auto mb-10 flex max-w-3xl flex-col items-start gap-4 rounded-2xl border border-emerald-400/25 bg-gradient-to-r from-emerald-400/[0.07] to-white/[0.03] p-5 transition-colors hover:border-emerald-400/50 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <span className="flex items-center gap-4">
+          <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-white/10 bg-emerald-400/10 text-emerald-300">
+            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 19V6l12-3v13M9 19a3 3 0 11-6 0 3 3 0 016 0zm12-3a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </span>
+          <span>
+            <span className="block text-[11px] font-semibold uppercase tracking-[0.2em] text-emerald-300/90">Daily game</span>
+            <span className="font-display block text-xl font-semibold text-white">Name That Scent</span>
+            <span className="block text-sm text-white/55">Listen to a mystery fragrance and name its notes. A new puzzle every day.</span>
+          </span>
+        </span>
+        <span className="inline-flex min-h-[44px] flex-shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-5 text-sm font-semibold text-white shadow-lg transition group-hover:brightness-110">
+          Play today&apos;s puzzle
+          <svg className="h-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 12h14M12 5l7 7-7 7" />
+          </svg>
+        </span>
+      </Link>
 
       {/* Tabs */}
       <div className="flex justify-center gap-4 mb-12">
@@ -216,7 +239,7 @@ function EventCard({ event }: { event: EventItem }) {
     return (
       <Link href={`/events/${event.id}`}>
         <div className="group relative rounded-3xl overflow-hidden border border-purple-500/30 bg-gradient-to-br from-slate-900/90 via-indigo-950/50 to-slate-900/90 hover:border-purple-400/60 hover:shadow-[0_0_40px_rgba(168,85,247,0.1)] transition-all duration-300 cursor-pointer">
-          
+
           <div className="absolute inset-0 overflow-hidden pointer-events-none">
             {[...Array(25)].map((_, i) => (
               <div
@@ -235,7 +258,7 @@ function EventCard({ event }: { event: EventItem }) {
           <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-purple-400 to-transparent" />
 
           <div className="relative p-8 md:p-10 flex flex-col md:flex-row gap-10 items-center">
-            
+
             <div className="flex-1 w-full order-2 md:order-1">
               <div className="flex flex-wrap items-center gap-3 mb-6">
                 <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border bg-emerald-500/20 text-emerald-300 border-emerald-500/30">
@@ -318,13 +341,13 @@ function EventCard({ event }: { event: EventItem }) {
 
             <div className="w-full md:w-72 flex-shrink-0 order-1 md:order-2">
               <div className="relative aspect-[3/4] rounded-2xl overflow-hidden border border-purple-500/30 bg-gradient-to-b from-purple-900/20 to-black/80 group-hover:border-purple-400/60 transition-all duration-500 shadow-2xl shadow-purple-900/20">
-                
+
                 <div className="absolute inset-0 flex flex-col items-center justify-center p-8">
-                  
+
                   <div className="w-16 h-8 bg-gradient-to-r from-amber-400 to-amber-600 rounded-t-lg shadow-[0_0_20px_rgba(245,158,11,0.6)] mb-1 relative z-10"></div>
-                  
+
                   <div className="w-8 h-6 bg-purple-400/20 border-x border-t border-purple-300/40 backdrop-blur-sm -mt-1 relative z-10"></div>
-                  
+
                   <div className="w-32 h-40 bg-gradient-to-t from-purple-600/30 via-purple-500/10 to-transparent rounded-t-[3rem] border border-purple-400/30 backdrop-blur-md -mt-1 relative z-10 flex items-center justify-center">
                      <div className="w-20 h-20 bg-purple-500/20 rounded-full blur-xl absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"></div>
                   </div>
@@ -333,7 +356,7 @@ function EventCard({ event }: { event: EventItem }) {
                   <div className="absolute bottom-1/4 -left-6 w-1.5 h-1.5 bg-amber-400 rounded-full animate-pulse delay-700 opacity-70"></div>
                   <div className="absolute top-1/4 left-1/4 w-1 h-1 bg-white/40 rounded-full animate-pulse delay-300"></div>
                 </div>
-                
+
                 <div className="absolute bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-black/90 via-black/50 to-transparent">
                    <p className="text-xs text-emerald-400 font-mono text-center tracking-widest uppercase mb-1">Live Now</p>
                    <p className="text-[10px] text-white/40 text-center">MFW 2026 Edition</p>
@@ -350,7 +373,7 @@ function EventCard({ event }: { event: EventItem }) {
   return (
     <Link href={`/events/${event.id}`}>
       <div className="group relative rounded-3xl overflow-hidden border-2 border-amber-500/50 bg-gradient-to-br from-amber-950/40 via-slate-900/90 to-orange-950/40 hover:border-amber-400/80 hover:shadow-[0_0_60px_rgba(245,158,11,0.15)] transition-all duration-300 cursor-pointer">
-        
+
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           {[...Array(25)].map((_, i) => (
             <div
