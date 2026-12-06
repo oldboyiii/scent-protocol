@@ -38,7 +38,7 @@ export const FAMILY_INFO: Record<Family, { label: string; color: string; blurb: 
   musk: { label: "Musk", color: "#cbd5e1", blurb: "soft, skin-like and lingering" },
 };
 
-// Puzzle #1 is this day (UTC). Everyone gets the same puzzle on the same UTC day.
+// ✅ Puzzle #1 = December 8, 2026 (day the game was announced)
 const EPOCH = Date.UTC(2026, 11, 8);
 const DAY = 86_400_000;
 
@@ -115,6 +115,7 @@ export function moodLine(answer: Answer): string {
   return `${openers[f[0]]} ${hearts[f[1]]} ${bases[f[2]]}`;
 }
 
+// ✅ A link to the game has been added at the end of the copied result.
 export function shareText(number: number, guesses: Guess[], answer: Answer, solved: boolean, streak = 0): string {
   const mark: Record<Feedback, string> = { correct: "\u{1F7E9}", family: "\u{1F7E8}", miss: "\u2B1B" };
   const rows = guesses.map((g) => {
@@ -122,7 +123,8 @@ export function shareText(number: number, guesses: Guess[], answer: Answer, solv
     return TIERS.map((t) => mark[fb[t]]).join("");
   });
   const streakLine = solved && streak > 1 ? `\nStreak ${streak}` : "";
-    return `Name That Scent #${number}  ${solved ? guesses.length : "X"}/${MAX_GUESSES}\n${rows.join("\n")}${streakLine}\n\nPlay today's puzzle: https://scent-protocol-pi.vercel.app/game`;
+  return `Name That Scent #${number}  ${solved ? guesses.length : "X"}/${MAX_GUESSES}\n${rows.join("\n")}${streakLine}\n\nPlay today's puzzle: https://scent-protocol-pi.vercel.app/game`;
+}
 
 export function lesson(answer: Answer): string {
   const fam = TIERS.map((t) => FAMILY_INFO[FAMILY_OF[answer[t]]]);
