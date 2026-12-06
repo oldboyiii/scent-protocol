@@ -62,6 +62,7 @@ const phases: Array<{ phase: string; title: string; status: Status; items: Item[
     status: "upcoming",
     items: [
       "CCTP (Cross-Chain Transfer Protocol) integration for seamless multi-chain onboarding",
+      "Gas Sponsorship (Paymaster): fully gasless Viral Free-Mint for non-crypto-native users",
       "Web2.5 creator onboarding from Ethereum, Base, and Arbitrum",
       "Unified liquidity across chains — zero fragmentation",
       "Dynamic Environment Scents: NFTs adapt to seasons via Oracles",
@@ -73,7 +74,7 @@ const phases: Array<{ phase: string; title: string; status: Status; items: Item[
     title: "Phygital Reality & Global Partnerships",
     status: "upcoming",
     items: [
-      "Partnerships with luxury perfume houses & fashion brands",
+      "Partnerships with independent niche perfume brands for white-label minting",
       "Physical Redemption: Top rarity holders claim real perfume samples",
       "Cross-platform NFT interoperability for real-world utility",
       "Global logistics & compliant distribution for physical claims",
