@@ -17,6 +17,23 @@ ScentProtocol is a multi-layered ecosystem of digital fragrances. No two scents 
 
 ---
 
+## 🎮 Daily Game: Name That Scent
+
+A daily Wordle-style puzzle where players listen to a mystery fragrance, read a mood clue, and guess its top, heart, and base notes. One puzzle per day, the same for everyone.
+
+**How it works:**
+- 6 guesses to name all 3 tiers (top, heart, base)
+- 🟩 correct note in the right tier · 🟨 right family, wrong note · ⬛ miss
+- Free hints unlock after the 3rd and 5th guess
+- Share your result as an emoji grid (no spoilers)
+- Streak counter tracks consecutive wins
+
+**Play:** [scent-protocol-pi.vercel.app/game](https://scent-protocol-pi.vercel.app/game)
+
+**Why it matters:** the game drives daily engagement and funnels players to the marketplace — after each round, the app lists real NFTs that share notes with today's scent.
+
+---
+
 ## 🔗 Live Links (Mainnet)
 
 | Resource | Link |
