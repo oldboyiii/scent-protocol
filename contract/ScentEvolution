@@ -1,0 +1,289 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
+import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
+
+/// @dev One dynamic return struct, not eleven separate return values.
+/// Collections may append fields after creator; only the common prefix is declared.
+interface IScentEvolutionPerfume {
+    struct Perfume {
+        uint256 tokenId;
+        string name;
+        uint8 gender;
+        uint8 pType;
+        string[3] topNotes;
+        string[3] heartNotes;
+        string[3] baseNotes;
+        uint8 concentration;
+        uint8 rarity;
+        uint256 createdAt;
+        address creator;
+    }
+
+    function getPerfume(uint256 tokenId) external view returns (Perfume memory);
+}
+
+interface IScentEvolutionHybrid {
+    struct HybridPerfume {
+        uint256 hybridId;
+        uint256 parentTokenId1;
+        uint256 parentTokenId2;
+        string name;
+        uint8 gender;
+        uint8 pType;
+        string[3] topNotes;
+        string[3] heartNotes;
+        string[3] baseNotes;
+        uint8 concentration;
+        uint8 rarity;
+        uint256 createdAt;
+        address alchemist;
+    }
+
+    function getHybridPerfume(uint256 tokenId) external view returns (HybridPerfume memory);
+}
+
+/// @title ScentEvolution
+/// @notice Read-only evolution projections and optional cosmetic holding streaks.
+/// @dev Uses OpenZeppelin 5.1 ownership. The deployer is the initial owner.
+/// No NFT mutation, token transfers, custody hooks, or payable entry points exist.
+/// Allowlisted collections are trusted to report immutable creation timestamps.
+/// Perfume collections must return the prefix above, including all three note arrays;
+/// lean collection ABIs that omit those arrays are not supported.
+contract ScentEvolution is Ownable2Step {
+    enum Kind {
+        None,
+        Perfume,
+        Hybrid
+    }
+
+    struct Streak {
+        address holder;
+        uint256 since;
+    }
+
+    struct Evolution {
+        uint8 baseRarity;
+        uint8 effectiveRarity;
+        uint8 stage;
+        string stageName;
+        uint256 createdAt;
+        uint256 ageSeconds;
+        uint256 secondsToNextStage;
+        string evolvedNote;
+        bool streakActive;
+        uint256 streakDays;
+        bool streakBadge;
+    }
+
+    uint64 public immutable stage1Age;
+    uint64 public immutable stage2Age;
+    uint64 public immutable stage3Age;
+    uint64 public immutable streakBadgeAge;
+
+    mapping(address => Kind) public collectionKind;
+    mapping(address => mapping(uint256 => Streak)) private _streaks;
+
+    error InvalidDurations();
+    error NotContract(address nft);
+    error CollectionNotAllowed(address nft);
+    error TokenNotFound(address nft, uint256 tokenId);
+    error NotTokenOwner(address nft, uint256 tokenId, address caller);
+    error InvalidCreatedAt(address nft, uint256 tokenId, uint256 createdAt);
+    error RenounceDisabled();
+
+    event CollectionSet(address indexed nft, Kind kind);
+    event StreakStarted(address indexed nft, uint256 indexed tokenId, address indexed holder, uint256 since);
+
+    /// @param stage1Age_ Age in seconds for Aged (normally 30 days).
+    /// @param stage2Age_ Age in seconds for Matured (normally 90 days).
+    /// @param stage3Age_ Age in seconds for Vintage (normally 180 days).
+    /// @param streakBadgeAge_ Active streak seconds for a badge (normally 30 days).
+    constructor(uint64 stage1Age_, uint64 stage2Age_, uint64 stage3Age_, uint64 streakBadgeAge_)
+        Ownable(msg.sender)
+    {
+        if (
+            stage1Age_ == 0 || stage1Age_ >= stage2Age_ || stage2Age_ >= stage3Age_
+                || streakBadgeAge_ == 0
+        ) revert InvalidDurations();
+
+        stage1Age = stage1Age_;
+        stage2Age = stage2Age_;
+        stage3Age = stage3Age_;
+        streakBadgeAge = streakBadgeAge_;
+    }
+
+    /// @notice Add, reclassify, or remove a collection (Kind.None removes it).
+    /// @dev The code requirement applies to removals too. Streak records are retained.
+    function setCollection(address nft, Kind kind) external onlyOwner {
+        if (nft.code.length == 0) revert NotContract(nft);
+        collectionKind[nft] = kind;
+        emit CollectionSet(nft, kind);
+    }
+
+    function renounceOwnership() public override onlyOwner {
+        revert RenounceDisabled();
+    }
+
+    /// @notice Start or restart a cosmetic streak as the token's current owner.
+    /// @dev Accepted cosmetic-only limitation: sending an NFT away and taking it
+    /// back revives the old holder's streak, including time spent away, unless
+    /// another holder called startStreak. No transfer hooks or history are available.
+    function startStreak(address nft, uint256 tokenId) external {
+        _requireCollection(nft);
+        if (_tokenOwner(nft, tokenId) != msg.sender) {
+            revert NotTokenOwner(nft, tokenId, msg.sender);
+        }
+        _streaks[nft][tokenId] = Streak({holder: msg.sender, since: block.timestamp});
+        emit StreakStarted(nft, tokenId, msg.sender, block.timestamp);
+    }
+
+    /// @notice Return the complete projection without modifying collection metadata.
+    function evolutionOf(address nft, uint256 tokenId) external view returns (Evolution memory result) {
+        (result.baseRarity, result.createdAt) = _readBase(nft, tokenId);
+        result.ageSeconds = _age(nft, tokenId, result.createdAt);
+        result.stage = _stage(result.ageSeconds);
+        result.stageName = _stageName(result.stage);
+        result.effectiveRarity = _effectiveRarity(result.baseRarity, result.stage);
+        result.secondsToNextStage = _secondsToNextStage(result.ageSeconds, result.stage);
+        result.evolvedNote = _evolvedNote(nft, tokenId, result.stage);
+        (result.streakActive, result.streakDays, result.streakBadge) = _streakStatus(nft, tokenId);
+    }
+
+    function stageOf(address nft, uint256 tokenId) public view returns (uint8) {
+        (, uint256 createdAt) = _readBase(nft, tokenId);
+        return _stage(_age(nft, tokenId, createdAt));
+    }
+
+    function effectiveRarityOf(address nft, uint256 tokenId) external view returns (uint8) {
+        (uint8 rarity, uint256 createdAt) = _readBase(nft, tokenId);
+        return _effectiveRarity(rarity, _stage(_age(nft, tokenId, createdAt)));
+    }
+
+    /// @notice The additional heart-tier note, or an empty string while Fresh.
+    function evolvedNoteOf(address nft, uint256 tokenId) external view returns (string memory) {
+        return _evolvedNote(nft, tokenId, stageOf(nft, tokenId));
+    }
+
+    /// @notice Return the recorded holder/start and the current cosmetic streak status.
+    /// @dev holder and since are historical records, even when inactive. A missing,
+    /// burned, or transferred token reads inactive with zero days and no badge.
+    /// Days are full 24-hour periods; badge qualification uses exact elapsed seconds.
+    function streakOf(address nft, uint256 tokenId)
+        external
+        view
+        returns (address holder, uint256 since, bool active, uint256 streakDays, bool streakBadge)
+    {
+        _requireCollection(nft);
+        Streak storage record = _streaks[nft][tokenId];
+        holder = record.holder;
+        since = record.since;
+        (active, streakDays, streakBadge) = _streakStatus(nft, tokenId);
+    }
+
+    function _requireCollection(address nft) internal view returns (Kind kind) {
+        kind = collectionKind[nft];
+        if (kind == Kind.None) revert CollectionNotAllowed(nft);
+    }
+
+    function _tokenOwner(address nft, uint256 tokenId) internal view returns (address holder) {
+        try IERC721(nft).ownerOf(tokenId) returns (address currentOwner) {
+            holder = currentOwner;
+        } catch {
+            revert TokenNotFound(nft, tokenId);
+        }
+        if (holder == address(0)) revert TokenNotFound(nft, tokenId);
+    }
+
+    /// @dev Keep one memory pointer for each decoded struct; return only the two
+    /// scalar fields needed for evolution. No flattened large return tuples.
+    function _readBase(address nft, uint256 tokenId) internal view returns (uint8 rarity, uint256 createdAt) {
+        Kind kind = _requireCollection(nft);
+        // Hybrid getters may return zero/default records for missing or burned IDs.
+        _tokenOwner(nft, tokenId);
+        if (kind == Kind.Perfume) return _readPerfume(nft, tokenId);
+        return _readHybrid(nft, tokenId);
+    }
+
+    function _readPerfume(address nft, uint256 tokenId) internal view returns (uint8, uint256) {
+        try IScentEvolutionPerfume(nft).getPerfume(tokenId) returns (IScentEvolutionPerfume.Perfume memory p) {
+            return (p.rarity, p.createdAt);
+        } catch {
+            revert TokenNotFound(nft, tokenId);
+        }
+    }
+
+    function _readHybrid(address nft, uint256 tokenId) internal view returns (uint8, uint256) {
+        try IScentEvolutionHybrid(nft).getHybridPerfume(tokenId)
+            returns (IScentEvolutionHybrid.HybridPerfume memory p)
+        {
+            return (p.rarity, p.createdAt);
+        } catch {
+            revert TokenNotFound(nft, tokenId);
+        }
+    }
+
+    function _age(address nft, uint256 tokenId, uint256 createdAt) internal view returns (uint256) {
+        if (createdAt > block.timestamp) revert InvalidCreatedAt(nft, tokenId, createdAt);
+        return block.timestamp - createdAt;
+    }
+
+    function _stage(uint256 ageSeconds) internal view returns (uint8) {
+        if (ageSeconds >= stage3Age) return 3;
+        if (ageSeconds >= stage2Age) return 2;
+        if (ageSeconds >= stage1Age) return 1;
+        return 0;
+    }
+
+    function _stageName(uint8 stage) internal pure returns (string memory) {
+        if (stage == 3) return "Vintage";
+        if (stage == 2) return "Matured";
+        if (stage == 1) return "Aged";
+        return "Fresh";
+    }
+
+    function _secondsToNextStage(uint256 ageSeconds, uint8 stage) internal view returns (uint256) {
+        if (stage == 0) return uint256(stage1Age) - ageSeconds;
+        if (stage == 1) return uint256(stage2Age) - ageSeconds;
+        if (stage == 2) return uint256(stage3Age) - ageSeconds;
+        return 0;
+    }
+
+    function _effectiveRarity(uint8 baseRarity, uint8 stage) internal pure returns (uint8) {
+        if (baseRarity >= 3) return 3;
+        return stage == 3 ? baseRarity + 1 : baseRarity;
+    }
+
+    function _evolvedNote(address nft, uint256 tokenId, uint8 stage) internal pure returns (string memory) {
+        if (stage == 0) return "";
+        uint256 index = uint256(keccak256(abi.encode(nft, tokenId))) % 10;
+        if (index == 0) return "Aged Oud";
+        if (index == 1) return "Amber Resin";
+        if (index == 2) return "Vintage Leather";
+        if (index == 3) return "Smoked Vetiver";
+        if (index == 4) return "Aged Sandalwood";
+        if (index == 5) return "Honeyed Benzoin";
+        if (index == 6) return "Tobacco Leaf";
+        if (index == 7) return "Dried Rose";
+        if (index == 8) return "Black Tea";
+        return "Cognac Wood";
+    }
+
+    function _streakStatus(address nft, uint256 tokenId)
+        internal
+        view
+        returns (bool active, uint256 streakDays, bool streakBadge)
+    {
+        Streak storage record = _streaks[nft][tokenId];
+        if (record.holder == address(0)) return (false, 0, false);
+        try IERC721(nft).ownerOf(tokenId) returns (address currentOwner) {
+            if (currentOwner != record.holder) return (false, 0, false);
+        } catch {
+            return (false, 0, false);
+        }
+        uint256 elapsed = block.timestamp - record.since;
+        return (true, elapsed / 1 days, elapsed >= streakBadgeAge);
+    }
+}
