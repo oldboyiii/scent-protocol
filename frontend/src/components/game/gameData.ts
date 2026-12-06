@@ -39,7 +39,7 @@ export const FAMILY_INFO: Record<Family, { label: string; color: string; blurb: 
 };
 
 // Puzzle #1 is this day (UTC). Everyone gets the same puzzle on the same UTC day.
-const EPOCH = Date.UTC(2026, 10, 29);
+const EPOCH = Date.UTC(2026, 11, 8);
 const DAY = 86_400_000;
 
 export const MAX_GUESSES = 6;
@@ -122,8 +122,7 @@ export function shareText(number: number, guesses: Guess[], answer: Answer, solv
     return TIERS.map((t) => mark[fb[t]]).join("");
   });
   const streakLine = solved && streak > 1 ? `\nStreak ${streak}` : "";
-  return `Name That Scent #${number}  ${solved ? guesses.length : "X"}/${MAX_GUESSES}\n${rows.join("\n")}${streakLine}`;
-}
+    return `Name That Scent #${number}  ${solved ? guesses.length : "X"}/${MAX_GUESSES}\n${rows.join("\n")}${streakLine}\n\nPlay today's puzzle: https://scent-protocol-pi.vercel.app/game`;
 
 export function lesson(answer: Answer): string {
   const fam = TIERS.map((t) => FAMILY_INFO[FAMILY_OF[answer[t]]]);
