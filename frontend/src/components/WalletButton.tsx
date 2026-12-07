@@ -32,6 +32,25 @@ function WalletIcon({ connector }: { connector: Connector }) {
 }
 
 /**
+ * Some browsers announce the same wallet more than once, which showed every wallet twice. Keep one entry per
+ * wallet id and per wallet name, and keep the connected one if it is among the duplicates.
+ */
+function uniqueConnectors(list: Connector[], activeUid?: string): Connector[] {
+  const ordered = [...list].sort((a, b) => Number(b.uid === activeUid) - Number(a.uid === activeUid));
+  const ids = new Set<string>();
+  const names = new Set<string>();
+  const kept = new Set<Connector>();
+  for (const c of ordered) {
+    const name = c.name.trim().toLowerCase();
+    if (ids.has(c.id) || names.has(name)) continue;
+    ids.add(c.id);
+    names.add(name);
+    kept.add(c);
+  }
+  return list.filter((c) => kept.has(c));
+}
+
+/**
  * Wallet button and chooser. It lists every wallet the browser announces (MetaMask, Rabby, Coinbase and so
  * on, separately) plus WalletConnect, and lets you switch wallets without disconnecting by hand first.
  */
@@ -49,9 +68,9 @@ export default function WalletButton() {
   const [copied, setCopied] = useState(false);
 
   // Wallets announced by the browser have their own id (for example io.metamask). The plain "injected" one is a fallback.
-  const announced = connectors.filter((c) => c.type === "injected" && c.id !== "injected");
+  const announced = uniqueConnectors(connectors.filter((c) => c.type === "injected" && c.id !== "injected"), active?.uid);
   const fallback = connectors.filter((c) => c.id === "injected");
-  const walletConnect = connectors.filter((c) => c.id === "walletConnect");
+  const walletConnect = uniqueConnectors(connectors.filter((c) => c.id === "walletConnect"), active?.uid);
   const list: Connector[] = [
     ...announced,
     ...(announced.length === 0 ? fallback : []),
