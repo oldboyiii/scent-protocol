@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useAccount } from "wagmi";
 import ScentPlayer from "@/components/sound/ScentPlayer";
 import ResultPanel, { EMPTY_STATS } from "./ResultPanel";
 import type { Stats } from "./ResultPanel";
@@ -16,6 +17,8 @@ interface DayState {
 
 const DAY_STORE = "nts:day:v1";
 const STATS_STORE = "nts:stats:v1";
+// Progress is kept per connected wallet ("guest" when none is connected), so switching wallets starts a fresh game.
+const storeKey = (base: string, owner: string) => `${base}:${owner}`;
 
 const TILE: Record<Feedback | "pending" | "empty", string> = {
   correct: "border-emerald-400/70 bg-emerald-500/25 text-white",
@@ -50,18 +53,23 @@ export default function NameThatScent() {
   const today = dayKey();
   const answer = useMemo(() => answerFor(today), [today]);
   const number = puzzleNumber();
-  const [ready, setReady] = useState(false);
+  const { address } = useAccount();
+  const owner = address ? address.toLowerCase() : "guest";
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  const ready = loadedFor === owner;
   const [day, setDay] = useState<DayState>({ key: today, guesses: [], hints: 0, counted: false });
   const [stats, setStats] = useState<Stats>(EMPTY_STATS);
   const [picks, setPicks] = useState<Partial<Guess>>({});
 
+  // Load the saved game of whichever wallet is connected now. Nothing is written until this has finished.
   useEffect(() => {
-    const saved = load<DayState>(DAY_STORE);
-    if (saved && saved.key === today) setDay(saved);
-    const s = load<Stats>(STATS_STORE);
-    if (s) setStats({ ...EMPTY_STATS, ...s });
-    setReady(true);
-  }, [today]);
+    const saved = load<DayState>(storeKey(DAY_STORE, owner));
+    setDay(saved && saved.key === today ? saved : { key: today, guesses: [], hints: 0, counted: false });
+    const s = load<Stats>(storeKey(STATS_STORE, owner));
+    setStats(s ? { ...EMPTY_STATS, ...s } : EMPTY_STATS);
+    setPicks({});
+    setLoadedFor(owner);
+  }, [today, owner]);
 
   const solved = day.guesses.some((g) => isSolved(score(g, answer)));
   const over = solved || day.guesses.length >= MAX_GUESSES;
@@ -89,9 +97,9 @@ export default function NameThatScent() {
 
   useEffect(() => {
     if (!ready) return;
-    save(DAY_STORE, day);
-    save(STATS_STORE, stats);
-  }, [ready, day, stats]);
+    save(storeKey(DAY_STORE, owner), day);
+    save(storeKey(STATS_STORE, owner), stats);
+  }, [ready, day, stats, owner]);
 
   const scored = day.guesses.map((g) => ({ g, fb: score(g, answer) }));
   const ruledOut = (t: Tier) => new Set(scored.filter((s) => s.fb[t] === "miss").map((s) => s.g[t]));
