@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useAccount } from "wagmi";
 import ScentPlayer from "@/components/sound/ScentPlayer";
 import ResultPanel, { EMPTY_STATS } from "./ResultPanel";
+import WhiffCoach from "./WhiffCoach";
+import { coachFor } from "./gameCoach";
 import type { Stats } from "./ResultPanel";
 import { FAMILY_INFO, FAMILY_OF, MAX_GUESSES, POOLS, TIERS, TIER_HINT, TIER_LABEL, answerFor, dayKey, isSolved, moodLine, puzzleNumber, score, freeHintsFor } from "./gameData";
 import type { Feedback, Guess, Tier } from "./gameData";
@@ -129,6 +131,8 @@ export default function NameThatScent() {
     return { kind: "empty" as const };
   });
 
+  const coach = coachFor({ answer, scored, solved, over, freeHints, picksDone: TIERS.filter((t) => picks[t]).length });
+
   if (!ready) return <div className="h-96 animate-pulse rounded-2xl border border-white/10 bg-white/[0.04]" aria-busy="true" />;
 
   return (
@@ -153,6 +157,8 @@ export default function NameThatScent() {
           </ul>
         </details>
       </section>
+
+      <WhiffCoach coach={coach} />
 
       <section aria-label="Your guesses" className="space-y-2">
         {rows.map((row, i) => (
