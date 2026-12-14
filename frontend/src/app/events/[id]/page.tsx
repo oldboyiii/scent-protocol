@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { ethers } from "ethers";
 import Link from "next/link";
 import { getEthereum } from "@/utils/walletProvider";
+import { useNotify } from "@/components/ui/Notifications";
 
 // Updated to the newly deployed Genesis contract address
 const GENESIS_CONTRACT_ADDRESS = "0x37D6a1c730B8DdbB70aD765B39b1edc5Dad12EF6";
@@ -21,6 +22,7 @@ const GENESIS_ABI = [
 ];
 
 export default function EventDetailPage() {
+  const notify = useNotify();
   const params = useParams();
   const eventId = params.id as string;
   
@@ -129,7 +131,7 @@ export default function EventDetailPage() {
   const handleMint = async () => {
     const w = window as any;
     if (!getEthereum()) {
-      alert("Please connect your wallet first.");
+      notify.error("Please connect your wallet first.");
       return;
     }
 
@@ -194,9 +196,9 @@ export default function EventDetailPage() {
     } catch (error: any) {
       console.error("Mint request failed:", error);
       if (error.code === 4001 || error.code === "ACTION_REJECTED") {
-        alert("Transaction rejected by user.");
+        notify.info("Transaction rejected by user.");
       } else {
-        alert(error.message || "Mint request failed. Please try again.");
+        notify.error(error.message || "Mint request failed. Please try again.");
       }
     } finally {
       setMinting(false);
@@ -232,14 +234,14 @@ export default function EventDetailPage() {
       setStep("revealed");
       setUserMinted((prev) => prev + 1);
       setMintedCount((prev) => prev + 1);
-      alert("NFT successfully minted! Check your Collection.");
+      notify.success("NFT successfully minted! Check your Collection.");
 
     } catch (error: any) {
       console.error("Reveal failed:", error);
       if (error.code === 4001 || error.code === "ACTION_REJECTED") {
-        alert("Transaction rejected by user.");
+        notify.info("Transaction rejected by user.");
       } else {
-        alert(error.message || "Reveal failed. Please try again.");
+        notify.error(error.message || "Reveal failed. Please try again.");
       }
     } finally {
       setMinting(false);
