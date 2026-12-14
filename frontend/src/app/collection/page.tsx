@@ -12,6 +12,7 @@ import { loadActiveOffers } from "@/utils/offers";
 import { evolve } from "@/utils/evolution";
 import EvolutionBadge from "@/components/EvolutionBadge";
 import { getEthereum } from "@/utils/walletProvider";
+import { useNotify } from "@/components/ui/Notifications";
 
 // ============================================================
 // CONTRACT ADDRESSES
@@ -106,6 +107,8 @@ interface StoredScent {
   rarity?: number;
   timestamp: number;
   isListed?: boolean;
+  /** The listing exists on the marketplace but its time limit has passed. */
+  listingExpired?: boolean;
   offers?: { count: number; bestUsdc: number }; // open purchase offers (checked on-chain)
   perfume?: {
     name: string;
@@ -170,6 +173,7 @@ const HYBRID_STYLE = {
 // MAIN COMPONENT
 // ============================================================
 export default function CollectionPage() {
+  const notify = useNotify();
   const [scents, setScents] = useState<StoredScent[]>([]);
   const [loading, setLoading] = useState(true);
   const [walletReady, setWalletReady] = useState(false);
@@ -296,12 +300,23 @@ export default function CollectionPage() {
 
         // Collect all active listings across all collections
         const activeTokenIds = new Set<string>();
+        const listingExpiry = new Map<string, number>();
+        const nowSec = Math.floor(Date.now() / 1000);
         const allContracts = [NFT_CONTRACT_ADDRESS, GENESIS_CONTRACT_ADDRESS, MFW_CONTRACT_ADDRESS, VIRAL_CONTRACT_ADDRESS, ALCHEMY_CONTRACT_ADDRESS];
         
         for (const contractAddr of allContracts) {
           try {
             const activeIds: bigint[] = await marketplace.getActiveListings(contractAddr);
             activeIds.forEach(id => activeTokenIds.add(`${contractAddr.toLowerCase()}-${Number(id)}`));
+            // getActiveListings also returns listings whose time limit has passed, so read each expiry.
+            await Promise.all(activeIds.map(async (id) => {
+              try {
+                const l = await marketplace.getListing(contractAddr, id);
+                listingExpiry.set(`${contractAddr.toLowerCase()}-${Number(id)}`, Number(l.expiry));
+              } catch {
+                listingExpiry.set(`${contractAddr.toLowerCase()}-${Number(id)}`, 0);
+              }
+            }));
           } catch (e) {
             console.warn(`Failed to get active listings for ${contractAddr}:`, e);
           }
@@ -322,11 +337,11 @@ export default function CollectionPage() {
                 if (owner.toLowerCase() === address.toLowerCase()) {
                   const perfume = await contract.getPerfume(tokenId);
                   const key = `${NFT_CONTRACT_ADDRESS.toLowerCase()}-${tokenId}`;
-                  const isListed = activeTokenIds.has(key);
+                  const isListed = (listingExpiry.get(key) ?? 0) > nowSec;
 
                   results.push({
                     tokenId, contractAddress: NFT_CONTRACT_ADDRESS, name: perfume.name, rarity: Number(perfume.rarity),
-                    timestamp: Number(perfume.createdAt) * 1000, isListed,
+                    timestamp: Number(perfume.createdAt) * 1000, isListed, listingExpired: listingExpiry.has(key) && (listingExpiry.get(key) ?? 0) <= nowSec,
                     perfume: {
                       name: perfume.name, gender: Number(perfume.gender), pType: Number(perfume.pType),
                       topNotes: Array.from(perfume.topNotes || []).map((n: any) => String(n)),
@@ -357,11 +372,11 @@ export default function CollectionPage() {
                 if (owner.toLowerCase() === address.toLowerCase()) {
                   const data = await genesisContract.getPerfume(tokenId);
                   const key = `${GENESIS_CONTRACT_ADDRESS.toLowerCase()}-${tokenId}`;
-                  const isListed = activeTokenIds.has(key);
+                  const isListed = (listingExpiry.get(key) ?? 0) > nowSec;
 
                   results.push({
                     tokenId, contractAddress: GENESIS_CONTRACT_ADDRESS, name: data.name, rarity: Number(data.rarity),
-                    timestamp: Number(data.createdAt) * 1000, isListed,
+                    timestamp: Number(data.createdAt) * 1000, isListed, listingExpired: listingExpiry.has(key) && (listingExpiry.get(key) ?? 0) <= nowSec,
                     perfume: {
                       name: data.name, gender: Number(data.gender), pType: Number(data.pType),
                       topNotes: Array.from(data.topNotes || []).map((n: any) => String(n)),
@@ -392,11 +407,11 @@ export default function CollectionPage() {
                 if (owner.toLowerCase() === address.toLowerCase()) {
                   const data = await mfwContract.getPerfume(tokenId);
                   const key = `${MFW_CONTRACT_ADDRESS.toLowerCase()}-${tokenId}`;
-                  const isListed = activeTokenIds.has(key);
+                  const isListed = (listingExpiry.get(key) ?? 0) > nowSec;
 
                   results.push({
                     tokenId, contractAddress: MFW_CONTRACT_ADDRESS, name: data.name, rarity: Number(data.rarity),
-                    timestamp: Number(data.createdAt) * 1000, isListed,
+                    timestamp: Number(data.createdAt) * 1000, isListed, listingExpired: listingExpiry.has(key) && (listingExpiry.get(key) ?? 0) <= nowSec,
                     perfume: {
                       name: data.name, gender: Number(data.gender), pType: Number(data.pType),
                       topNotes: Array.from(data.topNotes || []).map((n: any) => String(n)),
@@ -427,11 +442,11 @@ export default function CollectionPage() {
                 if (owner.toLowerCase() === address.toLowerCase()) {
                   const data = await viralContract.getPerfume(tokenId);
                   const key = `${VIRAL_CONTRACT_ADDRESS.toLowerCase()}-${tokenId}`;
-                  const isListed = activeTokenIds.has(key);
+                  const isListed = (listingExpiry.get(key) ?? 0) > nowSec;
 
                   results.push({
                     tokenId, contractAddress: VIRAL_CONTRACT_ADDRESS, name: data.name, rarity: Number(data.rarity),
-                    timestamp: Number(data.createdAt) * 1000, isListed,
+                    timestamp: Number(data.createdAt) * 1000, isListed, listingExpired: listingExpiry.has(key) && (listingExpiry.get(key) ?? 0) <= nowSec,
                     perfume: {
                       name: data.name, gender: Number(data.gender), pType: Number(data.pType),
                       topNotes: Array.from(data.topNotes || []).map((n: any) => String(n)),
@@ -462,11 +477,11 @@ export default function CollectionPage() {
                 if (owner.toLowerCase() === address.toLowerCase()) {
                   const data = await hybridContract.getHybridPerfume(tokenId);
                   const key = `${ALCHEMY_CONTRACT_ADDRESS.toLowerCase()}-${tokenId}`;
-                  const isListed = activeTokenIds.has(key);
+                  const isListed = (listingExpiry.get(key) ?? 0) > nowSec;
 
                   results.push({
                     tokenId, contractAddress: ALCHEMY_CONTRACT_ADDRESS, name: data.name, rarity: Number(data.rarity),
-                    timestamp: Number(data.createdAt) * 1000, isListed,
+                    timestamp: Number(data.createdAt) * 1000, isListed, listingExpired: listingExpiry.has(key) && (listingExpiry.get(key) ?? 0) <= nowSec,
                     perfume: {
                       name: data.name, gender: Number(data.gender), pType: Number(data.pType),
                       topNotes: Array.from(data.topNotes || []).map((n: any) => String(n)),
@@ -591,14 +606,14 @@ export default function CollectionPage() {
       else if (error.code === "CALL_EXCEPTION") errorMsg = "Transaction failed. Check console for details.";
       else errorMsg = error.reason || error.shortMessage || error.message || "Unknown error.";
       
-      alert(`Listing failed: ${errorMsg}`);
+      notify.error(`Listing failed: ${errorMsg}`);
       setListingStatus("idle");
     }
   };
 
   // Cancel an existing listing
   const handleCancelListing = async (tokenId: number, contractAddress: string) => {
-    if (!confirm(`Remove Scent #${tokenId} from the marketplace?`)) return;
+    if (!(await notify.confirm({ title: "Remove listing", message: `Remove Scent #${tokenId} from the marketplace?`, confirmLabel: "Remove", danger: true }))) return;
     try {
       setListingStatus("listing");
       const w = window as any;
@@ -609,15 +624,15 @@ export default function CollectionPage() {
       const cancelTx = await marketplaceContract.cancelListing(contractAddress, tokenId);
       await cancelTx.wait();
 
-      alert("Listing removed successfully!");
+      notify.later("success", "Listing removed successfully!");
       setListingStatus("idle");
       window.location.reload();
     } catch (error: any) {
       console.error("Cancel failed:", error);
       if (error.code === 4001 || error.code === "ACTION_REJECTED") {
-        alert("Transaction rejected by user.");
+        notify.info("Transaction rejected by user.");
       } else {
-        alert(`Cancel failed: ${error.shortMessage || error.message || "Check console"}`);
+        notify.error(`Cancel failed: ${error.shortMessage || error.message || "Check console"}`);
       }
       setListingStatus("idle");
     }
@@ -943,6 +958,13 @@ export default function CollectionPage() {
                           <button onClick={() => handleCancelListing(s.tokenId, s.contractAddress)} disabled={listingStatus === "listing"} className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-rose-500 to-rose-600 text-white text-xs font-bold shadow-lg shadow-rose-500/20 hover:shadow-rose-500/40 hover:scale-105 transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100">
                             {listingStatus === "listing" ? "Removing..." : "Remove"}
                           </button>
+                        ) : s.listingExpired ? (
+                          <>
+                            <span className="self-center text-[11px] font-medium uppercase tracking-wide text-amber-300/90">Listing expired</span>
+                            <button onClick={() => handleListClick(s.tokenId, s.contractAddress)} className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-emerald-600 text-white text-xs font-bold shadow-lg shadow-emerald-500/20 hover:shadow-emerald-500/40 hover:scale-105 transition-all">
+                            Relist
+                          </button>
+                          </>
                         ) : (
                           <button onClick={() => handleListClick(s.tokenId, s.contractAddress)} className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-emerald-600 text-white text-xs font-bold shadow-lg shadow-emerald-500/20 hover:shadow-emerald-500/40 hover:scale-105 transition-all">
                             List for Sale
