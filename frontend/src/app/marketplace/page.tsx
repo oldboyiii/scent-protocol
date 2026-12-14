@@ -10,6 +10,7 @@ import { getContract } from "@/utils/contract";
 import { useAccount } from "wagmi";
 import ScentCrest from "@/components/ScentCrest";
 import FitTitle from "@/components/FitTitle"; // 
+import { useNotify } from "@/components/ui/Notifications";
 
 // ============================================================
 // CONTRACT ADDRESSES
@@ -232,6 +233,7 @@ const HYBRID_STYLE = {
 // MAIN COMPONENT
 // ============================================================
 export default function MarketplacePage() {
+  const notify = useNotify();
   const { address: userAddress } = useAccount();
   const [listings, setListings] = useState<ListingData[]>([]);
   const [loading, setLoading] = useState(true);
@@ -471,11 +473,11 @@ export default function MarketplacePage() {
       const buyTx = await marketplace.buy(listing.contractAddress, listing.tokenId, listing.price, { gasLimit: 300000 });
       await buyTx.wait();
 
-      alert("Purchase successful!");
+      notify.success("Purchase successful!");
       await loadListings();
     } catch (error: any) {
       console.error("Purchase failed:", error);
-      alert(`Purchase failed: ${error.message || error.reason || "Check console"}`);
+      notify.error(`Purchase failed: ${error.message || error.reason || "Check console"}`);
     } finally {
       setActionId(null);
     }
@@ -483,7 +485,7 @@ export default function MarketplacePage() {
 
   // Handle cancelling a listing
   const handleCancelListing = async (listing: ListingData) => {
-    if (!confirm("Are you sure you want to cancel this listing?")) return;
+    if (!(await notify.confirm({ title: "Cancel listing", message: "Are you sure you want to cancel this listing?", confirmLabel: "Cancel listing", danger: true }))) return;
     try {
       setActionId(listing.tokenId);
       const signer = await getArcSigner();
@@ -492,11 +494,11 @@ export default function MarketplacePage() {
       const tx = await marketplace.cancelListing(listing.contractAddress, listing.tokenId, { gasLimit: 200000 });
       await tx.wait();
 
-      alert("Listing cancelled successfully!");
+      notify.success("Listing cancelled successfully!");
       await loadListings();
     } catch (error: any) {
       console.error("Cancel failed:", error);
-      alert(`Cancel failed: ${error.message || error.reason || "Check console"}`);
+      notify.error(`Cancel failed: ${error.message || error.reason || "Check console"}`);
     } finally {
       setActionId(null);
     }
