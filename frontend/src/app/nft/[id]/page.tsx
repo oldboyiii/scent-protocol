@@ -13,6 +13,7 @@ import ScentCrest from "@/components/ScentCrest";
 import FitTitle from "@/components/FitTitle";
 import ScentPlayer from "@/components/sound/ScentPlayer";
 import { getEthereum } from "@/utils/walletProvider";
+import { useNotify } from "@/components/ui/Notifications";
 
 // ============================================================
 // CONTRACT ADDRESSES & ABIs
@@ -306,6 +307,7 @@ function normalizePerfume(data: any) {
 // MAIN COMPONENT
 // ============================================================
 export default function NFTDetailPage() {
+  const notify = useNotify();
   const params = useParams();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -541,7 +543,7 @@ export default function NFTDetailPage() {
       
       await (await marketplace.makeOffer(contractParam, id, priceWei, expiryTimestamp)).wait();
       rememberOfferer(contractParam, id, userAddress);
-      alert(`Offer sent. ${offerPrice} USDC is held in escrow by the marketplace until the owner accepts it. You can cancel any time for a full refund.`);
+      notify.later("success", `Offer sent. ${offerPrice} USDC is held in escrow by the marketplace until the owner accepts it. You can cancel any time for a full refund.`);
       setOfferPrice("");
       window.location.reload(); 
     } catch (error: any) {
@@ -558,7 +560,7 @@ export default function NFTDetailPage() {
       else if (error.code === "CALL_EXCEPTION") errorMsg = "Transaction failed. Check console for details.";
       else errorMsg = error.reason || error.shortMessage || error.message || "Unknown error.";
       
-      alert(`Failed to make offer: ${errorMsg}`);
+      notify.error(`Failed to make offer: ${errorMsg}`);
     } finally {
       setOfferLoading(false);
     }
@@ -566,7 +568,7 @@ export default function NFTDetailPage() {
 
   const handleAcceptOffer = async (offerer: string, price: bigint) => {
     if (!userAddress || !contractParam || !id) return;
-    if (!confirm(`Accept offer of ${ethers.formatUnits(price, 6)} USDC?`)) return;
+    if (!(await notify.confirm({ title: "Accept offer", message: `Accept offer of ${ethers.formatUnits(price, 6)} USDC?`, confirmLabel: "Accept offer" }))) return;
     setOfferLoading(true);
     try {
       const provider = new ethers.BrowserProvider(getEthereum());
@@ -578,10 +580,10 @@ export default function NFTDetailPage() {
         await (await nftContract.setApprovalForAll(MARKETPLACE_ADDRESS, true)).wait();
       }
       await (await marketplace.acceptOffer(contractParam, id, offerer, price)).wait();
-      alert("Offer accepted successfully!");
+      notify.success("Offer accepted successfully!");
       router.push("/collection");
     } catch (error: any) {
-      alert(`Failed to accept offer: ${error.message || error.reason}`);
+      notify.error(`Failed to accept offer: ${error.message || error.reason}`);
     } finally {
       setOfferLoading(false);
     }
@@ -589,17 +591,17 @@ export default function NFTDetailPage() {
 
   const handleCancelOffer = async () => {
     if (!userAddress || !contractParam || !id) return;
-    if (!confirm("Cancel your active offer?")) return;
+    if (!(await notify.confirm({ title: "Cancel offer", message: "Cancel your active offer?", confirmLabel: "Cancel offer", danger: true }))) return;
     setOfferLoading(true);
     try {
       const provider = new ethers.BrowserProvider(getEthereum());
       const signer = await provider.getSigner();
       const marketplace = new ethers.Contract(MARKETPLACE_ADDRESS, MARKETPLACE_ABI, signer);
       await (await marketplace.cancelOffer(contractParam, id)).wait();
-      alert("Offer cancelled successfully!");
+      notify.later("success", "Offer cancelled successfully!");
       window.location.reload();
     } catch (error: any) {
-      alert(`Failed to cancel offer: ${error.message || error.reason}`);
+      notify.error(`Failed to cancel offer: ${error.message || error.reason}`);
     } finally {
       setOfferLoading(false);
     }
