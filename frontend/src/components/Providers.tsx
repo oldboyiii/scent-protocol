@@ -6,6 +6,7 @@ import { WagmiProvider } from "wagmi";
 import WalletSync from "@/components/WalletSync";
 import NetworkWarning from "@/components/NetworkWarning";
 import { config } from "@/config/wagmi";
+import { NotificationsProvider } from "@/components/ui/Notifications";
 import { useState } from "react";
 
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -16,7 +17,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <QueryClientProvider client={queryClient}>
         <WalletSync />
         <NetworkWarning />
-        {children}
+        <NotificationsProvider>{children}</NotificationsProvider>
       </QueryClientProvider>
     </WagmiProvider>
   );
