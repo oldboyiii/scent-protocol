@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { ethers } from "ethers";
 import { checkIfListed, listNFT, buyNFT, cancelListing, getArcSigner } from "@/utils/marketplace";
+import { useNotify } from "@/components/ui/Notifications";
 
 interface MarketplaceActionsProps {
   tokenId: number;
@@ -17,6 +18,7 @@ export default function MarketplaceActions({
   ownerAddress,
   userAddress
 }: MarketplaceActionsProps) {
+  const notify = useNotify();
   const [isListed, setIsListed] = useState(false);
   const [listingPrice, setListingPrice] = useState<string>("");
   const [showListForm, setShowListForm] = useState(false);
@@ -54,10 +56,10 @@ export default function MarketplaceActions({
       await listNFT(signer, nftContractAddress, tokenId, listingPrice, expiry);
       setIsListed(true);
       setShowListForm(false);
-      alert(`Successfully listed Scent #${tokenId} for ${listingPrice} USDC!`);
+      notify.success(`Successfully listed Scent #${tokenId} for ${listingPrice} USDC!`);
     } catch (error: any) {
       console.error("Listing failed:", error);
-      alert(`Failed to list: ${error.message || "Check console"}`);
+      notify.error(`Failed to list: ${error.message || "Check console"}`);
     } finally {
       setLoading(false);
     }
@@ -70,11 +72,11 @@ export default function MarketplaceActions({
       const signer = await getArcSigner();
       // UPDATED: Now passes nftContractAddress for slippage protection
       await buyNFT(signer, nftContractAddress, tokenId, listingPrice);
-      alert(`Successfully purchased Scent #${tokenId}!`);
+      notify.later("success", `Successfully purchased Scent #${tokenId}!`);
       window.location.reload(); 
     } catch (error: any) {
       console.error("Buy failed:", error);
-      alert(`Purchase failed: ${error.message || "Check console"}`);
+      notify.error(`Purchase failed: ${error.message || "Check console"}`);
     } finally {
       setLoading(false);
     }
@@ -87,10 +89,10 @@ export default function MarketplaceActions({
       // UPDATED: Now passes nftContractAddress
       await cancelListing(signer, nftContractAddress, tokenId);
       setIsListed(false);
-      alert(`Successfully cancelled listing for Scent #${tokenId}`);
+      notify.success(`Successfully cancelled listing for Scent #${tokenId}`);
     } catch (error: any) {
       console.error("Cancel failed:", error);
-      alert(`Failed to cancel: ${error.message || "Check console"}`);
+      notify.error(`Failed to cancel: ${error.message || "Check console"}`);
     } finally {
       setLoading(false);
     }
