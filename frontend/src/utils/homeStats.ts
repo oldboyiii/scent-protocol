@@ -77,7 +77,7 @@ export async function loadHomeStats(): Promise<HomeStats> {
     let total = 0;
     for (const address of [...COLLECTIONS, ALCHEMY]) {
       try {
-        const ids: bigint[] = await market.getActiveListings(address);
+        const ids: bigint[] = Array.from(new Map((await market.getActiveListings(address) as bigint[]).map((id) => [id.toString(), id])).values());
         for (const id of ids) {
           try {
             const l = await market.getListing(address, id);
