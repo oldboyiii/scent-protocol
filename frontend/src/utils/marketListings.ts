@@ -45,7 +45,7 @@ export async function loadMarketListings(): Promise<AdvisorListing[]> {
     if (items.length >= MAX_LISTINGS) break;
     let ids: bigint[] = [];
     try {
-      ids = await market.getActiveListings(collection);
+      ids = Array.from(new Map((await market.getActiveListings(collection) as bigint[]).map((id) => [id.toString(), id])).values());
     } catch {
       continue; // this collection has nothing listed, or the call is unavailable
     }
