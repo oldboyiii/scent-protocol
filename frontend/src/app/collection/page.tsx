@@ -306,7 +306,7 @@ export default function CollectionPage() {
         
         for (const contractAddr of allContracts) {
           try {
-            const activeIds: bigint[] = await marketplace.getActiveListings(contractAddr);
+            const activeIds: bigint[] = Array.from(new Map((await marketplace.getActiveListings(contractAddr) as bigint[]).map((id) => [id.toString(), id])).values());
             activeIds.forEach(id => activeTokenIds.add(`${contractAddr.toLowerCase()}-${Number(id)}`));
             // getActiveListings also returns listings whose time limit has passed, so read each expiry.
             await Promise.all(activeIds.map(async (id) => {
