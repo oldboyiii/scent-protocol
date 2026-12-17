@@ -137,7 +137,7 @@ export const getUsdcContract = (signerOrProvider: ArcSigner | ethers.Provider) =
 export const fetchActiveListings = async (provider: ethers.Provider, nftAddress: string) => {
   try {
     const contract = getMarketplaceContract(provider);
-    const activeIds = await contract.getActiveListings(nftAddress);
+    const activeIds: bigint[] = Array.from(new Map((await contract.getActiveListings(nftAddress) as bigint[]).map((id) => [id.toString(), id])).values());
     const listings = [];
     const now = Math.floor(Date.now() / 1000);
     
