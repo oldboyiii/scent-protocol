@@ -276,7 +276,7 @@ export default function MarketplacePage() {
       // Fetch active listings for each collection individually
       for (const col of collections) {
         try {
-          const activeIds: bigint[] = await marketplace.getActiveListings(col);
+          const activeIds: bigint[] = Array.from(new Map((await marketplace.getActiveListings(col) as bigint[]).map((id) => [id.toString(), id])).values());
           
           for (const id of activeIds) {
             try {
